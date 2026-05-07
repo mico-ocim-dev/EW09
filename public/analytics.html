@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics - LSPU Emergency Response System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/system-status.css">
+    <link rel="stylesheet" href="css/logout-modal.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/supabase@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/supabase.js"></script>
+</head>
+<body class="page-analytics">
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">
+                    <img src="images/logolspu.jpg" alt="LSPU Logo" 
+                         style="width: 50px; height: 50px; object-fit: contain; border-radius: 50%; border: 2px solid white; display: block;">
+                    <div class="logo-text">
+                        <h3>Kapiyu Admin</h3>
+                        <p>Emergency Response</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="system-status">
+                <div class="status-indicator">
+                    <span class="status-dot online"></span>
+                    <span>System Status: Online</span>
+                </div>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <a href="admin.html" class="nav-item">
+                    <i class="bi bi-house"></i> Dashboard
+                </a>
+                <a href="reports.html" class="nav-item">
+                    <i class="bi bi-file-text"></i> Reports
+                </a>
+                <a href="synopsis-notice.html" class="nav-item">
+                    <i class="bi bi-chat-quote"></i> Synopsis & Notice
+                </a>
+                <a href="announcements.html" class="nav-item">
+                    <i class="bi bi-megaphone"></i> Announcements
+                </a>
+                <a href="early-warning-dashboard.html" class="nav-item">
+                    <i class="bi bi-shield-exclamation"></i> Early Warning
+                </a>
+                <a href="map.html" class="nav-item">
+                    <i class="bi bi-map"></i> Map View
+                </a>
+                <a href="evacuation-guide.html" class="nav-item">
+                    <i class="bi bi-shield-check"></i> Evacuation Guide
+                </a>
+                <a href="archive.html" class="nav-item" style="font-weight: 700;">
+                    <i class="bi bi-folder"></i> Archived
+                </a>
+                <a href="analytics.html" class="nav-item active" style="font-weight: 700;">
+                    <i class="bi bi-graph-up"></i> Analytics
+                </a>
+                <a href="user-management.html" class="nav-item">
+                    <i class="bi bi-people"></i> User Management
+                </a>
+                <a href="lsm-admin.html" class="nav-item">
+                    <i class="bi bi-journal-bookmark"></i> Learning Modules
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="user-info-card">
+                    <div class="user-avatar">A</div>
+                    <div class="user-details">
+                        <h4>Admin User</h4>
+                        <p>Kapiyu Command</p>
+                    </div>
+                </div>
+                <button class="logout-btn" onclick="showLogoutConfirm()" style="width: 100%;padding: 0.75rem 1rem;background: rgba(239, 68, 68, 0.1);border: 1px solid rgba(239, 68, 68, 0.3);color: #fca5a5;border-radius: 8px;font-size: 0.875rem;font-weight: 500;cursor: pointer;transition: all 0.2s ease;display: flex;align-items: center;gap: 0.5rem;margin-left: 0px;">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </button>
+            </div>
+        </div>
+
+        <style>
+            /* ─── Analytics Page ─ Minimalistic & Modern ─── */
+            .page-analytics {
+                --c-bg:        #f8fafc;
+                --c-surface:   #ffffff;
+                --c-border:    #e2e8f0;
+                --c-text:      #0f172a;
+                --c-muted:     #64748b;
+                --c-faint:     #94a3b8;
+                --c-accent:    #2563eb;
+                --c-danger:    #dc2626;
+                --c-success:   #059669;
+                --c-warning:   #d97706;
+                --r:           12px;
+                --r-sm:        8px;
+                --gap:         1rem;
+            }
+
+            /* Main content bg */
+            .page-analytics .main-content { background: var(--c-bg) !important; }
+
+            /* Logout */
+            .page-analytics .logout-btn:hover { background:#ef4444!important; border-color:#ef4444!important; color:#fff!important; }
+            .page-analytics .logout-btn:hover i { color:#fff!important; }
+
+            /* Section */
+            .page-analytics .admin-section.active {
+                padding: 1.5rem;
+                width: 100%;
+                max-width: 100%;
+                box-sizing: border-box;
+                background: var(--c-bg);
+                min-height: 100vh;
+            }
+
+
+            /* ── Toolbar (flat bar, no card) ── */
+            .page-analytics .ana-toolbar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.75rem;
+                background: var(--c-surface);
+                border: 1px solid var(--c-border);
+                border-radius: var(--r);
+                padding: 0.75rem 1.25rem;
+                margin-bottom: 1.5rem;
+            }
+            .page-analytics .ana-toolbar-sep {
+                width: 1px;
+                height: 1.5rem;
+                background: var(--c-border);
+                flex-shrink: 0;
+            }
+            .page-analytics .ana-toolbar .action-buttons {
+                display: flex;
+                gap: 0.5rem;
+                flex-wrap: wrap;
+                align-items: center;
+            }
+            .page-analytics .ana-toolbar .action-buttons .btn {
+                padding: 0.4rem 0.875rem;
+                border-radius: var(--r-sm);
+                font-weight: 600;
+                font-size: 0.75rem;
+                border: 1px solid transparent;
+                display: inline-flex;
+                align-items: center;
+                gap: 0.375rem;
+                cursor: pointer;
+                transition: opacity 0.15s ease, transform 0.15s ease;
+            }
+            .page-analytics .ana-toolbar .action-buttons .btn:hover { opacity: 0.88; transform: translateY(-1px); }
+            .page-analytics .ana-toolbar .action-buttons .btn-danger  { background:#fef2f2; color:var(--c-danger); border-color:#fecaca; }
+            .page-analytics .ana-toolbar .action-buttons .btn-success { background:#f0fdf4; color:var(--c-success); border-color:#bbf7d0; }
+            .page-analytics .ana-toolbar .action-buttons .btn-primary { background:#eff6ff; color:var(--c-accent);  border-color:#bfdbfe; }
+            .page-analytics .ana-toolbar .date-range-selector,
+            .page-analytics .ana-toolbar .period-selector {
+                display: flex;
+                align-items: center;
+                gap: 0.5rem;
+            }
+            .page-analytics .ana-toolbar .period-selector { margin-left: auto; }
+            .page-analytics .ana-toolbar label {
+                font-size: 0.75rem;
+                font-weight: 600;
+                color: var(--c-muted);
+                white-space: nowrap;
+            }
+            .page-analytics .ana-label-hint { font-size: 0.7rem; color: var(--c-faint); font-weight: 500; }
+            .page-analytics .ana-toolbar select {
+                padding: 0.375rem 0.625rem;
+                border: 1px solid var(--c-border);
+                border-radius: var(--r-sm);
+                background: var(--c-bg);
+                font-size: 0.75rem;
+                color: var(--c-text);
+                font-weight: 500;
+                cursor: pointer;
+            }
+            .page-analytics .ana-toolbar select:focus {
+                outline: none;
+                border-color: var(--c-accent);
+                box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+            }
+            .page-analytics .period-tabs {
+                display: flex;
+                background: var(--c-bg);
+                border: 1px solid var(--c-border);
+                border-radius: var(--r-sm);
+                overflow: hidden;
+                gap: 0;
+            }
+            .page-analytics .period-tab {
+                padding: 0.375rem 0.75rem;
+                font-size: 0.75rem;
+                font-weight: 600;
+                color: var(--c-muted);
+                background: transparent;
+                border: none;
+                cursor: pointer;
+                transition: background 0.15s, color 0.15s;
+            }
+            .page-analytics .period-tab:hover { color: var(--c-text); background: #f1f5f9; }
+            .page-analytics .period-tab.active { background: var(--c-accent); color: #fff; }
+
+            /* ── KPI Cards (matches admin dashboard stat-card style) ── */
+            .page-analytics .analytics-overview {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 1.5rem;
+                margin-bottom: 2rem;
+                width: 100%;
+            }
+            .page-analytics .analytics-card {
+                background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+                border-radius: 16px;
+                padding: 1.75rem;
+                box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.05);
+                border: none !important;
+                display: flex;
+                align-items: center;
+                gap: 1.25rem;
+                transition: all 0.4s cubic-bezier(0.4,0,0.2,1);
+                position: relative;
+                overflow: hidden;
+                cursor: pointer;
+            }
+            .page-analytics .analytics-card::before {
+                content: '';
+                position: absolute;
+                top: 0; left: 0; right: 0;
+                height: 4px;
+                background: linear-gradient(90deg, transparent, rgba(255,255,255,0.8), transparent);
+                opacity: 0;
+                transition: opacity 0.4s ease;
+            }
+            .page-analytics .analytics-card:hover::before { opacity: 1; }
+            .page-analytics .analytics-card::after {
+                content: '';
+                position: absolute;
+                top: -50%; right: -50%;
+                width: 200%; height: 200%;
+                background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+                opacity: 0;
+                transition: opacity 0.4s ease;
+            }
+            .page-analytics .analytics-card:hover::after { opacity: 1; }
+            .page-analytics .analytics-card:hover {
+                transform: translateY(-4px);
+                box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04), 0 0 0 1px rgba(59,130,246,0.1);
+            }
+            .page-analytics .analytics-card-icon {
+                width: 72px;
+                height: 72px;
+                border-radius: 16px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 28px;
+                color: white;
+                flex-shrink: 0;
+                box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+                transition: all 0.4s cubic-bezier(0.4,0,0.2,1);
+                position: relative;
+                overflow: hidden;
+                background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #1e40af 100%);
+            }
+            .page-analytics .analytics-card-icon i { font-size: 28px; position: relative; z-index: 1; }
+            .page-analytics .analytics-card-icon::before {
+                content: '';
+                position: absolute;
+                top: -50%; left: -50%;
+                width: 200%; height: 200%;
+                background: linear-gradient(45deg, transparent, rgba(255,255,255,0.3), transparent);
+                transform: rotate(45deg);
+                transition: all 0.6s ease;
+            }
+            .page-analytics .analytics-card:hover .analytics-card-icon::before {
+                animation: ana-icon-shine 0.6s ease;
+            }
+            @keyframes ana-icon-shine {
+                0%  { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+                100%{ transform: translateX(100%)  translateY(100%)  rotate(45deg); }
+            }
+            .page-analytics .analytics-card:hover .analytics-card-icon {
+                transform: scale(1.1) rotate(5deg);
+                box-shadow: 0 12px 24px rgba(0,0,0,0.2);
+            }
+            /* 4th card gets yellow icon like admin dashboard */
+            .page-analytics .analytics-card-info .analytics-card-icon {
+                background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #d97706 100%);
+                color: #0f172a;
+            }
+            .page-analytics .analytics-card-info .analytics-card-icon i { color: #0f172a; }
+            /* Fix global margin-bottom on icon (global style.css sets margin-bottom:16px for vertical layout) */
+            .page-analytics .analytics-card-icon { margin-bottom: 0 !important; }
+            .page-analytics .analytics-card-content {
+                flex: 1;
+                min-width: 0;
+            }
+            .page-analytics .analytics-card-number {
+                font-size: 2.75rem;
+                font-weight: 800;
+                line-height: 1;
+                margin-bottom: 0.5rem;
+                background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                background-clip: text;
+                letter-spacing: -0.02em;
+                transition: all 0.3s ease;
+            }
+            .page-analytics .analytics-card:hover .analytics-card-number { transform: scale(1.05); }
+            .page-analytics .analytics-card-label {
+                font-size: 0.9375rem;
+                font-weight: 600;
+                color: #374151;
+                margin-bottom: 0.375rem;
+                letter-spacing: 0.01em;
+                text-transform: none;
+            }
+            .page-analytics .analytics-card-trend {
+                font-size: 0.8125rem;
+                font-weight: 500;
+                color: #6b7280;
+                display: flex;
+                align-items: center;
+                gap: 0.25rem;
+            }
+            .page-analytics .analytics-card-trend::before {
+                content: '';
+                width: 6px; height: 6px;
+                border-radius: 50%;
+                background: currentColor;
+                opacity: 0.6;
+                flex-shrink: 0;
+            }
+
+            /* ── Section header card — let global dark-navy card-header show ── */
+            .page-analytics .admin-section .ana-header-card {
+                margin-bottom: 1.75rem;
+            }
+            .page-analytics .admin-section .ana-header-card .card-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 0.5rem;
+            }
+            .page-analytics .ana-page-meta {
+                font-size: 0.75rem;
+                color: rgba(255,255,255,0.65);
+                font-weight: 500;
+                white-space: nowrap;
+            }
+
+            /* ── Chart Cards ── */
+            .page-analytics .analytics-charts {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: var(--gap);
+                margin-bottom: 1.5rem;
+                width: 100%;
+            }
+            .page-analytics .analytics-charts .card {
+                background: var(--c-surface) !important;
+                border-radius: var(--r) !important;
+                border: 1px solid var(--c-border) !important;
+                border-left: 1px solid var(--c-border) !important;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.03) !important;
+                overflow: hidden;
+                transition: box-shadow 0.2s ease;
+                padding: 0 !important;
+            }
+            .page-analytics .analytics-charts .card:hover {
+                box-shadow: 0 4px 16px rgba(0,0,0,0.09) !important;
+            }
+            .page-analytics .analytics-charts .card-header {
+                background: #ffffff !important;
+                color: var(--c-text) !important;
+                border-bottom: 1px solid var(--c-border) !important;
+                border-radius: var(--r) var(--r) 0 0 !important;
+                padding: 1rem 1.25rem !important;
+            }
+            .page-analytics .analytics-charts .card-title {
+                font-size: 0.9375rem !important;
+                font-weight: 700 !important;
+                color: var(--c-text) !important;
+                margin: 0 !important;
+                line-height: 1.4 !important;
+            }
+            .page-analytics .analytics-charts .card-subtitle {
+                font-size: 0.75rem !important;
+                color: var(--c-faint) !important;
+                margin: 0.2rem 0 0 0 !important;
+                font-weight: 400 !important;
+            }
+            .page-analytics .analytics-charts .card-body { padding: 1rem 1.25rem !important; }
+            .page-analytics .chart-container { position: relative; height: 280px; width: 100%; }
+            .page-analytics .card-full-width { grid-column: 1 / -1; }
+
+            /* Simplify chart header (hide old icon/wrapper) */
+            .page-analytics .chart-header-content { display: block; }
+            .page-analytics .chart-icon-square { display: none; }
+            .page-analytics .chart-title-wrapper { display: block; }
+            .page-analytics .card-title-continuation {
+                font-size: 0.9375rem;
+                font-weight: 700;
+                color: var(--c-text);
+                display: inline;
+                letter-spacing: -0.01em;
+            }
+            /* Merge title + continuation on one line */
+            .page-analytics .analytics-charts .card-title::after { content: ' '; }
+
+            /* ── Summary Table ── */
+            .page-analytics .summary-table-wrapper {
+                overflow-x: auto;
+                border-radius: var(--r-sm);
+            }
+            .page-analytics .analytics-summary-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 0.8125rem;
+            }
+            .page-analytics .analytics-summary-table th,
+            .page-analytics .analytics-summary-table td {
+                padding: 0.75rem 1rem;
+                text-align: left;
+                border-bottom: 1px solid var(--c-border);
+            }
+            .page-analytics .analytics-summary-table tr:last-child td { border-bottom: none; }
+            .page-analytics .analytics-summary-table thead th {
+                font-weight: 600;
+                color: var(--c-muted);
+                font-size: 0.7rem;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                background: var(--c-bg);
+            }
+            .page-analytics .analytics-summary-table tbody td { color: var(--c-text); }
+            .page-analytics .analytics-summary-table .change-up    { color: var(--c-success); font-weight: 600; }
+            .page-analytics .analytics-summary-table .change-down  { color: var(--c-danger);  font-weight: 600; }
+            .page-analytics .analytics-summary-table .change-neutral { color: var(--c-muted); }
+
+            /* ── Responsive ── */
+            @media (max-width: 1200px) {
+                .page-analytics .analytics-overview { grid-template-columns: repeat(2, 1fr); }
+                .page-analytics .analytics-charts   { grid-template-columns: repeat(2, 1fr); }
+            }
+            @media (max-width: 768px) {
+                .page-analytics .admin-section.active { padding: 1rem; }
+                .page-analytics .analytics-overview { grid-template-columns: 1fr; gap: 1rem; }
+                .page-analytics .analytics-charts   { grid-template-columns: 1fr; }
+                .page-analytics .analytics-card { padding: 1.5rem; }
+                .page-analytics .analytics-card-icon { width: 64px; height: 64px; font-size: 24px; }
+                .page-analytics .analytics-card-icon i { font-size: 24px; }
+                .page-analytics .analytics-card-number { font-size: 2.25rem; }
+                .page-analytics .ana-toolbar { flex-direction: column; align-items: stretch; }
+                .page-analytics .ana-toolbar .period-selector { margin-left: 0; }
+                .page-analytics .ana-toolbar-sep { display: none; }
+                .page-analytics .period-tabs { flex: 1; }
+                .page-analytics .period-tab  { flex: 1; text-align: center; }
+                .page-analytics .ana-page-header { flex-direction: column; align-items: flex-start; }
+            }
+        </style>
+        
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Analytics Section -->
+            <div class="admin-section active">
+               
+
+                <!-- Page header banner (same as image) -->
+                <div class="admin-page-header">
+                    <div>
+                        <h2><i class="bi bi-graph-up"></i> Analytics Dashboard</h2>
+                        <p>Comprehensive emergency response analytics and insights</p>
+                        <span class="ana-page-meta" id="anaPageDate" style="display:block;margin-top:0.5rem;font-size:0.8rem;opacity:0.9;">Loading...</span>
+                    </div>
+                    <div class="admin-page-header-right">
+                        <span class="admin-page-badge"><i class="bi bi-shield-fill"></i> Admin</span>
+                        <div class="admin-header-time">
+                            <div class="time-label">Logged in as</div>
+                            <div class="time-value" id="adminHeaderUserName">Admin User</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Analytics Overview Cards -->
+                <div class="analytics-overview">
+                    <div class="analytics-card analytics-card-primary">
+                        <div class="analytics-card-icon">
+                            <i class="bi bi-exclamation-triangle"></i>
+                        </div>
+                        <div class="analytics-card-content">
+                            <div class="analytics-card-number" id="totalEmergencies">0</div>
+                            <div class="analytics-card-label">Total Emergencies</div>
+                            <div class="analytics-card-trend" id="emergencyTrend">Loading...</div>
+                        </div>
+                    </div>
+                    
+                    <div class="analytics-card analytics-card-success">
+                        <div class="analytics-card-icon">
+                            <i class="bi bi-clock"></i>
+                        </div>
+                        <div class="analytics-card-content">
+                            <div class="analytics-card-number" id="avgResponseTime">--</div>
+                            <div class="analytics-card-label">Avg Response Time</div>
+                            <div class="analytics-card-trend" id="responseTrend">Loading...</div>
+                        </div>
+                    </div>
+                    
+                    <div class="analytics-card analytics-card-warning">
+                        <div class="analytics-card-icon">
+                            <i class="bi bi-people-fill"></i>
+                        </div>
+                        <div class="analytics-card-content">
+                            <div class="analytics-card-number" id="activeResponders">0</div>
+                            <div class="analytics-card-label">Total Users</div>
+                            <div class="analytics-card-trend" id="responderTrend">Loading...</div>
+                        </div>
+                    </div>
+                    
+                    <div class="analytics-card analytics-card-info">
+                        <div class="analytics-card-icon">
+                            <i class="bi bi-check-circle"></i>
+                        </div>
+                        <div class="analytics-card-content">
+                            <div class="analytics-card-number" id="resolvedCases">0</div>
+                            <div class="analytics-card-label">Resolved Cases</div>
+                            <div class="analytics-card-trend" id="resolvedTrend">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Toolbar -->
+                <div class="ana-toolbar">
+                    <div class="action-buttons">
+                        <button onclick="exportAnalytics('pdf')" class="btn btn-danger">
+                            <i class="bi bi-file-pdf"></i> Export PDF
+                        </button>
+                        <button onclick="exportAnalytics('excel')" class="btn btn-success">
+                            <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
+                        </button>
+                        <button onclick="refreshAnalytics()" class="btn btn-primary">
+                            <i class="bi bi-arrow-clockwise"></i> Refresh
+                        </button>
+                    </div>
+                    <div class="ana-toolbar-sep"></div>
+                    <div class="date-range-selector">
+                        <label for="dateRange">Range:</label>
+                        <select id="dateRange" onchange="updateDateRange()">
+                            <option value="7">Last 7 days</option>
+                            <option value="30" selected>Last 30 days</option>
+                            <option value="90">Last 90 days</option>
+                            <option value="365">Last year</option>
+                        </select>
+                    </div>
+                    <div class="ana-toolbar-sep"></div>
+                    <div class="period-selector" title="Controls the Reports Over Time chart below">
+                        <label>View <span class="ana-label-hint">(Reports Over Time)</span>:</label>
+                        <div class="period-tabs">
+                            <button type="button" class="period-tab active" data-period="daily">Daily</button>
+                            <button type="button" class="period-tab" data-period="weekly">Weekly</button>
+                            <button type="button" class="period-tab" data-period="monthly">Monthly</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Analytics Charts Section -->
+                <div class="analytics-charts">
+                    <!-- Emergency Type Distribution -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Emergency Type Distribution</h3>
+                            <p class="card-subtitle">Breakdown of emergency categories</p>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container">
+                                <canvas id="emergencyTypeChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Monthly Trends -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Monthly Emergency Trends</h3>
+                            <p class="card-subtitle">Frequency over the past 12 months</p>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container">
+                                <canvas id="monthlyTrendsChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Priority Distribution -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Priority Distribution</h3>
+                            <p class="card-subtitle">Breakdown by emergency priority level</p>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container">
+                                <canvas id="priorityChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Status Distribution -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Status Distribution</h3>
+                            <p class="card-subtitle">Pending, in-progress, and resolved</p>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container">
+                                <canvas id="statusChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Reports Over Time -->
+                    <div class="card card-full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Reports Over Time <span id="reportsOverTimeSubtitle" style="font-weight:400;color:var(--c-faint);font-size:0.8125rem;margin-left:0.375rem;">— by day</span></h3>
+                            <p class="card-subtitle" id="reportsOverTimeDesc">Number of reports per day in the selected date range</p>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container">
+                                <canvas id="reportsOverTimeChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Summary Table -->
+                    <div class="card card-full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Period Summary</h3>
+                            <p class="card-subtitle">Totals and averages vs. previous period</p>
+                        </div>
+                        <div class="card-body">
+                            <div class="summary-table-wrapper">
+                                <table class="analytics-summary-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Metric</th>
+                                            <th>This period</th>
+                                            <th>Previous period</th>
+                                            <th>Change</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="summaryTableBody">
+                                        <tr><td>Total reports</td><td id="sumTotal">—</td><td id="sumPrevTotal">—</td><td id="sumChangeTotal">—</td></tr>
+                                        <tr><td>Resolved</td><td id="sumResolved">—</td><td id="sumPrevResolved">—</td><td id="sumChangeResolved">—</td></tr>
+                                        <tr><td>Avg response time</td><td id="sumResponse">—</td><td id="sumPrevResponse">—</td><td id="sumChangeResponse">—</td></tr>
+                                        <tr><td>Critical priority</td><td id="sumCritical">—</td><td id="sumPrevCritical">—</td><td id="sumChangeCritical">—</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables for analytics
+        let analyticsData = {};
+        let charts = {};
+        let currentDateRange = 30;
+        let currentPeriod = 'daily'; // daily | weekly | monthly
+
+        // Unified palette – same colors across Emergency Type, Priority, Status, Monthly Trends
+        const CHART_COLORS = {
+            danger: '#dc2626',   // Fire, Critical
+            primary: '#2563eb',  // Flood, Medium, In progress, main line
+            warning: '#d97706',  // Accident, High, Pending
+            success: '#059669',  // Medical, Low, Resolved
+            neutral: '#64748b'   // Other
+        };
+        const CHART_COLORS_RGBA = {
+            danger: 'rgba(220, 38, 38, 0.9)',
+            primary: 'rgba(37, 99, 235, 0.9)',
+            warning: 'rgba(217, 119, 6, 0.9)',
+            success: 'rgba(5, 150, 105, 0.9)',
+            neutral: 'rgba(100, 116, 139, 0.9)'
+        };
+
+        // Initialize the system when the page loads
+        document.addEventListener('DOMContentLoaded', async function() {
+            // Set header date
+            const dateEl = document.getElementById('anaPageDate');
+            if (dateEl) {
+                dateEl.textContent = new Date().toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+            }
+            try {
+                await window.emergencySystem.initialize();
+                const nameEl = document.getElementById('adminHeaderUserName');
+                if (nameEl) nameEl.textContent = window.emergencySystem.user?.user_metadata?.full_name || window.emergencySystem.user?.email?.split('@')[0] || 'Admin User';
+                initializeCharts();
+                await loadAnalyticsData();
+                // Period tabs
+                document.querySelectorAll('.period-tab').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        document.querySelectorAll('.period-tab').forEach(b => b.classList.remove('active'));
+                        this.classList.add('active');
+                        currentPeriod = this.getAttribute('data-period');
+                        updateCharts();
+                    });
+                });
+                console.log('✅ Analytics page initialized successfully');
+            } catch (error) {
+                console.error('❌ Error initializing analytics page:', error);
+            }
+        });
+
+        // Filter reports to those within the last N days
+        function filterReportsByDateRange(reports, days) {
+            if (!reports || !days) return reports || [];
+            const end = new Date();
+            const start = new Date();
+            start.setDate(start.getDate() - days);
+            start.setHours(0, 0, 0, 0);
+            return (reports || []).filter(r => {
+                const d = new Date(r.created_at);
+                return d >= start && d <= end;
+            });
+        }
+
+        // Get reports from the previous period (same length, before current start)
+        function getPreviousPeriodReports(reports, days) {
+            if (!reports || !days) return [];
+            const end = new Date();
+            end.setDate(end.getDate() - days);
+            end.setHours(23, 59, 59, 999);
+            const start = new Date(end);
+            start.setDate(start.getDate() - days);
+            start.setHours(0, 0, 0, 0);
+            return (reports || []).filter(r => {
+                const d = new Date(r.created_at);
+                return d >= start && d <= end;
+            });
+        }
+
+        // Get filtered (current period) and previous period reports for display
+        function getFilteredReports() {
+            const reports = analyticsData.reports || [];
+            const filtered = filterReportsByDateRange(reports, currentDateRange);
+            const previous = getPreviousPeriodReports(reports, currentDateRange);
+            return { filtered, previous, all: reports };
+        }
+
+        // Load analytics data
+        async function loadAnalyticsData() {
+            try {
+                showLoadingState();
+                
+                // Load reports, responders, and users data
+                const [reports, responders, usersResult] = await Promise.all([
+                    window.emergencySystem.getReports(),
+                    window.emergencySystem.getResponders(),
+                    window.emergencySystem.getUsers().catch(() => [])
+                ]);
+                
+                analyticsData = {
+                    reports: reports || [],
+                    responders: responders || [],
+                    users: usersResult || []
+                };
+                
+                // Update overview cards
+                updateOverviewCards();
+                
+                // Update charts
+                updateCharts();
+                
+                hideLoadingState();
+                
+            } catch (error) {
+                console.error('Error loading analytics data:', error);
+                hideLoadingState();
+            }
+        }
+
+        // Update overview cards (use filtered data + comparison to previous period)
+        function updateOverviewCards() {
+            const { filtered, previous } = getFilteredReports();
+            const reports = filtered;
+            const responders = analyticsData.responders || [];
+            const emergencyReports = filterEmergencyReports(reports);
+            const prevEmergency = filterEmergencyReports(previous);
+            
+            const totalEmergencies = emergencyReports.length;
+            const prevTotal = prevEmergency.length;
+            const totalDiff = totalEmergencies - prevTotal;
+            document.getElementById('totalEmergencies').textContent = totalEmergencies;
+            document.getElementById('emergencyTrend').textContent = formatTrend(totalDiff, prevTotal, 'cases');
+            
+            const avgResponseTime = calculateAverageResponseTime(reports);
+            const prevAvg = calculateAverageResponseTime(previous);
+            document.getElementById('avgResponseTime').textContent = avgResponseTime || '--';
+            document.getElementById('responseTrend').textContent = prevAvg ? 'vs prev: ' + prevAvg : 'Response time tracking';
+            
+            const totalUsers = (analyticsData.users || []).length;
+            document.getElementById('activeResponders').textContent = totalUsers;
+            document.getElementById('responderTrend').textContent = totalUsers + ' registered';
+            
+            const resolvedCases = reports.filter(r => r.status === 'completed').length;
+            const prevResolved = previous.filter(r => r.status === 'completed').length;
+            const resolvedDiff = resolvedCases - prevResolved;
+            document.getElementById('resolvedCases').textContent = resolvedCases;
+            document.getElementById('resolvedTrend').textContent = formatTrend(resolvedDiff, prevResolved, 'resolved');
+        }
+
+        function formatTrend(diff, prev, label) {
+            if (prev === 0) return diff > 0 ? '+' + diff + ' vs previous period' : (diff === 0 ? 'No prior data' : diff + ' vs previous period');
+            const pct = Math.round((diff / prev) * 100);
+            if (pct > 0) return '+' + pct + '% vs previous period';
+            if (pct < 0) return pct + '% vs previous period';
+            return 'Same as previous period';
+        }
+
+        // Calculate average response time
+        function calculateAverageResponseTime(reports) {
+            const completedReports = reports.filter(r => r.status === 'completed' && r.assigned_at && r.completed_at);
+            if (completedReports.length === 0) return '--';
+            
+            const totalTime = completedReports.reduce((sum, report) => {
+                const assigned = new Date(report.assigned_at);
+                const completed = new Date(report.completed_at);
+                return sum + (completed - assigned);
+            }, 0);
+            
+            const avgMinutes = Math.round(totalTime / (completedReports.length * 60000));
+            return `${avgMinutes}m`;
+        }
+
+        // Initialize charts
+        function initializeCharts() {
+            // Emergency Type Distribution Chart
+            const emergencyTypeCtx = document.getElementById('emergencyTypeChart').getContext('2d');
+            charts.emergencyType = new Chart(emergencyTypeCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Fire', 'Flood', 'Accident', 'Medical', 'Other'],
+                    datasets: [{
+                        data: [5, 3, 2, 4, 1],
+                        backgroundColor: [
+                            CHART_COLORS_RGBA.danger,
+                            CHART_COLORS_RGBA.primary,
+                            CHART_COLORS_RGBA.warning,
+                            CHART_COLORS_RGBA.success,
+                            CHART_COLORS_RGBA.neutral
+                        ],
+                        borderColor: '#ffffff',
+                        borderWidth: 2,
+                        hoverBorderWidth: 3,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: true
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                usePointStyle: true,
+                                padding: 15,
+                                font: {
+                                    size: 13,
+                                    weight: '600',
+                                    family: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+                                },
+                                color: '#374151',
+                                generateLabels: function(chart) {
+                                    const data = chart.data;
+                                    if (data.labels.length && data.datasets.length) {
+                                        return data.labels.map((label, i) => {
+                                            const value = data.datasets[0].data[i];
+                                            const total = data.datasets[0].data.reduce((a, b) => a + b, 0);
+                                            const percentage = ((value / total) * 100).toFixed(1);
+                                            return {
+                                                text: `${label} (${percentage}%)`,
+                                                fillStyle: data.datasets[0].backgroundColor[i],
+                                                strokeStyle: data.datasets[0].borderColor,
+                                                lineWidth: data.datasets[0].borderWidth,
+                                                hidden: false,
+                                                index: i
+                                            };
+                                        });
+                                    }
+                                    return [];
+                                }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(30, 41, 59, 0.95)',
+                            padding: 12,
+                            titleFont: {
+                                size: 13,
+                                weight: '600'
+                            },
+                            bodyFont: {
+                                size: 13,
+                                weight: '500'
+                            },
+                            borderColor: 'rgba(255, 255, 255, 0.2)',
+                            borderWidth: 1,
+                            cornerRadius: 8,
+                            displayColors: true,
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.parsed || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = ((value / total) * 100).toFixed(1);
+                                    return `${label}: ${value} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    },
+                    animation: {
+                        animateRotate: true,
+                        animateScale: true,
+                        duration: 1000,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+
+
+            // Monthly Trends Chart – modernized, primary blue (aligned with palette)
+            const monthlyTrendsCtx = document.getElementById('monthlyTrendsChart').getContext('2d');
+            const monthlyTrendsGradient = monthlyTrendsCtx.createLinearGradient(0, 0, 0, 300);
+            monthlyTrendsGradient.addColorStop(0, 'rgba(37, 99, 235, 0.25)');
+            monthlyTrendsGradient.addColorStop(0.6, 'rgba(37, 99, 235, 0.06)');
+            monthlyTrendsGradient.addColorStop(1, 'rgba(37, 99, 235, 0.02)');
+            
+            charts.monthlyTrends = new Chart(monthlyTrendsCtx, {
+                type: 'line',
+                data: {
+                    labels: getLast12Months(),
+                    datasets: [{
+                        label: 'Emergencies',
+                        data: [2, 3, 1, 4, 2, 5, 3, 2, 4, 1, 3, 2],
+                        borderColor: CHART_COLORS.primary,
+                        backgroundColor: monthlyTrendsGradient,
+                        borderWidth: 2,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 0,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: CHART_COLORS.primary,
+                        pointBorderWidth: 2,
+                        pointHoverBackgroundColor: CHART_COLORS.primary,
+                        pointHoverBorderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { intersect: false, mode: 'index' },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                            padding: 10,
+                            titleFont: { size: 12, weight: '600' },
+                            bodyFont: { size: 12 },
+                            cornerRadius: 8,
+                            displayColors: true,
+                            callbacks: {
+                                label: function(ctx) {
+                                    return ctx.parsed.y + ' emergencies';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                color: '#64748b',
+                                font: { size: 10, weight: '500' },
+                                maxRotation: 45,
+                                minRotation: 45,
+                                autoSkip: false,
+                                maxTicksLimit: 12
+                            },
+                            border: { display: false }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(226, 232, 240, 0.6)',
+                                lineWidth: 1
+                            },
+                            ticks: {
+                                color: '#64748b',
+                                font: { size: 10, weight: '500' }
+                            },
+                            border: { display: false }
+                        }
+                    }
+                }
+            });
+
+            // Priority Chart – palette: Critical=danger, High=warning, Medium=primary, Low=success
+            const priorityCtx = document.getElementById('priorityChart').getContext('2d');
+            charts.priority = new Chart(priorityCtx, {
+                type: 'pie',
+                data: {
+                    labels: ['Critical', 'High', 'Medium', 'Low'],
+                    datasets: [{
+                        data: [2, 3, 8, 6],
+                        backgroundColor: [
+                            CHART_COLORS_RGBA.danger,
+                            CHART_COLORS_RGBA.warning,
+                            CHART_COLORS_RGBA.primary,
+                            CHART_COLORS_RGBA.success
+                        ],
+                        borderColor: '#ffffff',
+                        borderWidth: 2,
+                        hoverBorderWidth: 3,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: true
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                usePointStyle: true,
+                                padding: 15,
+                                font: {
+                                    size: 13,
+                                    weight: '600',
+                                    family: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+                                },
+                                color: '#374151',
+                                generateLabels: function(chart) {
+                                    const data = chart.data;
+                                    if (data.labels.length && data.datasets.length) {
+                                        return data.labels.map((label, i) => {
+                                            const value = data.datasets[0].data[i];
+                                            const total = data.datasets[0].data.reduce((a, b) => a + b, 0);
+                                            const percentage = total ? ((value / total) * 100).toFixed(1) : '0';
+                                            return {
+                                                text: `${label} (${percentage}%)`,
+                                                fillStyle: data.datasets[0].backgroundColor[i],
+                                                strokeStyle: data.datasets[0].borderColor,
+                                                lineWidth: data.datasets[0].borderWidth,
+                                                hidden: false,
+                                                index: i
+                                            };
+                                        });
+                                    }
+                                    return [];
+                                }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(30, 41, 59, 0.95)',
+                            padding: 12,
+                            titleFont: {
+                                size: 13,
+                                weight: '600'
+                            },
+                            bodyFont: {
+                                size: 13,
+                                weight: '500'
+                            },
+                            borderColor: 'rgba(255, 255, 255, 0.2)',
+                            borderWidth: 1,
+                            cornerRadius: 8,
+                            displayColors: true,
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.parsed || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = total ? ((value / total) * 100).toFixed(1) : '0';
+                                    return `${label}: ${percentage}%`;
+                                }
+                            }
+                        }
+                    },
+                    animation: {
+                        animateRotate: true,
+                        animateScale: true,
+                        duration: 1000,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+
+            // Reports Over Time – primary blue (palette)
+            const rotCtx = document.getElementById('reportsOverTimeChart').getContext('2d');
+            const rotGradient = rotCtx.createLinearGradient(0, 0, 0, 320);
+            rotGradient.addColorStop(0, 'rgba(37, 99, 235, 0.2)');
+            rotGradient.addColorStop(0.6, 'rgba(37, 99, 235, 0.05)');
+            rotGradient.addColorStop(1, 'rgba(37, 99, 235, 0.02)');
+            charts.reportsOverTime = new Chart(rotCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [{
+                    label: 'Reports',
+                    data: [],
+                    borderColor: CHART_COLORS.primary,
+                    backgroundColor: rotGradient,
+                    borderWidth: 2,
+                    tension: 0.35,
+                    fill: true,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: '#fff',
+                    pointBorderColor: CHART_COLORS.primary,
+                    pointBorderWidth: 2
+                }]},
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { intersect: false, mode: 'index' },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(30, 41, 59, 0.95)',
+                            padding: 10,
+                            callbacks: { label: function(ctx) { return ctx.parsed.y + ' reports'; } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(226, 232, 240, 0.5)' },
+                            ticks: { color: '#64748b', maxRotation: 45, minRotation: 30 }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(226, 232, 240, 0.5)' },
+                            ticks: { color: '#64748b' }
+                        }
+                    }
+                }
+            });
+
+            // Status Distribution – palette: Pending=warning, In progress=primary, Resolved=success
+            const statusCtx = document.getElementById('statusChart').getContext('2d');
+            charts.status = new Chart(statusCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Pending', 'In progress', 'Resolved'],
+                    datasets: [{
+                        data: [0, 0, 0],
+                        backgroundColor: [
+                            CHART_COLORS_RGBA.warning,
+                            CHART_COLORS_RGBA.primary,
+                            CHART_COLORS_RGBA.success
+                        ],
+                        borderColor: '#ffffff',
+                        borderWidth: 2,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12 } },
+                        tooltip: {
+                            callbacks: {
+                                label: function(ctx) {
+                                    const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = total ? ((ctx.parsed / total) * 100).toFixed(1) : 0;
+                                    return ctx.label + ': ' + ctx.parsed + ' (' + pct + '%)';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Helper function to filter out false alarm and non-emergency reports
+        function filterEmergencyReports(reports) {
+            return (reports || []).filter(report => {
+                const effectiveType = (report.corrected_type || report.type || '').toLowerCase().trim();
+                return effectiveType !== 'non_emergency' && effectiveType !== 'false_alarm';
+            });
+        }
+
+        // Update charts with real data (filtered by date range)
+        function updateCharts() {
+            const { filtered, previous } = getFilteredReports();
+            const reports = filtered;
+            const emergencyReports = filterEmergencyReports(reports);
+            
+            // Emergency Type Distribution
+            // Use corrected_type if available, otherwise use type
+            const typeCounts = {
+                fire: emergencyReports.filter(r => {
+                    const effectiveType = (r.corrected_type || r.type || '').toLowerCase().trim();
+                    return effectiveType === 'fire' || 
+                           (effectiveType === '' && r.ai_description && r.ai_description.toLowerCase().includes('fire'));
+                }).length,
+                flood: emergencyReports.filter(r => {
+                    const effectiveType = (r.corrected_type || r.type || '').toLowerCase().trim();
+                    return effectiveType === 'flood' || 
+                           (effectiveType === '' && r.ai_description && r.ai_description.toLowerCase().includes('flood'));
+                }).length,
+                accident: emergencyReports.filter(r => {
+                    const effectiveType = (r.corrected_type || r.type || '').toLowerCase().trim();
+                    return effectiveType === 'accident' || 
+                           effectiveType === 'vehicle' || 
+                           effectiveType === 'traffic' ||
+                           (effectiveType === '' && r.ai_description && (
+                               r.ai_description.toLowerCase().includes('accident') ||
+                               r.ai_description.toLowerCase().includes('vehicle') ||
+                               r.ai_description.toLowerCase().includes('traffic')
+                           ));
+                }).length,
+                medical: emergencyReports.filter(r => {
+                    const effectiveType = (r.corrected_type || r.type || '').toLowerCase().trim();
+                    return effectiveType === 'medical' || 
+                           effectiveType === 'health' ||
+                           (effectiveType === '' && r.ai_description && (
+                               r.ai_description.toLowerCase().includes('medical') ||
+                               r.ai_description.toLowerCase().includes('health') ||
+                               r.ai_description.toLowerCase().includes('injury') ||
+                               r.ai_description.toLowerCase().includes('hospital')
+                           ));
+                }).length,
+                other: emergencyReports.filter(r => {
+                    const effectiveType = (r.corrected_type || r.type || '').toLowerCase().trim();
+                    // Exclude the specific types we're tracking AND non_emergency
+                    return !['fire', 'flood', 'accident', 'vehicle', 'traffic', 'medical', 'health', 'non_emergency', 'false_alarm'].includes(effectiveType);
+                }).length
+            };
+            
+            charts.emergencyType.data.datasets[0].data = [
+                typeCounts.fire,
+                typeCounts.flood,
+                typeCounts.accident,
+                typeCounts.medical,
+                typeCounts.other
+            ];
+            charts.emergencyType.update();
+
+
+            // Monthly Trends: last 12 months (use up to 365 days of data so chart is always meaningful)
+            const reports12Months = filterReportsByDateRange(analyticsData.reports || [], 365);
+            const monthlyData = calculateMonthlyTrends(filterEmergencyReports(reports12Months));
+            charts.monthlyTrends.data.datasets[0].data = monthlyData;
+            charts.monthlyTrends.update();
+
+            // Priority Distribution (only emergency reports)
+            const priorityCounts = {
+                1: emergencyReports.filter(r => r.priority === 1).length,
+                2: emergencyReports.filter(r => r.priority === 2).length,
+                3: emergencyReports.filter(r => r.priority === 3).length,
+                4: emergencyReports.filter(r => r.priority === 4 || !r.priority).length
+            };
+            
+            charts.priority.data.datasets[0].data = [
+                priorityCounts[1],
+                priorityCounts[2],
+                priorityCounts[3],
+                priorityCounts[4]
+            ];
+            charts.priority.update();
+
+            // Status distribution (all reports in range, not just emergency)
+            const statusCounts = {
+                pending: reports.filter(r => (r.status || '').toLowerCase() === 'pending').length,
+                in_progress: reports.filter(r => (r.status || '').toLowerCase() === 'in_progress' || (r.status || '').toLowerCase() === 'assigned').length,
+                completed: reports.filter(r => (r.status || '').toLowerCase() === 'completed').length
+            };
+            charts.status.data.datasets[0].data = [statusCounts.pending, statusCounts.in_progress, statusCounts.completed];
+            charts.status.update();
+
+            // Reports Over Time by period
+            const rotChart = charts.reportsOverTime;
+            let labels = [];
+            let data = [];
+            const days = currentDateRange;
+            if (currentPeriod === 'daily') {
+                const out = getDailyReportCounts(reports, days);
+                labels = out.labels;
+                data = out.data;
+                document.getElementById('reportsOverTimeSubtitle').textContent = 'By day (last ' + days + ' days)';
+                document.getElementById('reportsOverTimeDesc').textContent = 'Number of reports per day. Date range: same as "Date Range" selector above.';
+            } else if (currentPeriod === 'weekly') {
+                const weeks = Math.min(12, Math.max(1, Math.floor(days / 7)));
+                const out = getWeeklyReportCounts(reports, weeks);
+                labels = out.labels;
+                data = out.data;
+                document.getElementById('reportsOverTimeSubtitle').textContent = 'By week (last ' + weeks + ' weeks)';
+                document.getElementById('reportsOverTimeDesc').textContent = 'Number of reports per week';
+            } else {
+                const months = Math.min(12, Math.max(1, Math.floor(days / 30)));
+                const out = getMonthlyReportCounts(reports, months);
+                labels = out.labels;
+                data = out.data;
+                document.getElementById('reportsOverTimeSubtitle').textContent = 'By month (last ' + months + ' months)';
+                document.getElementById('reportsOverTimeDesc').textContent = 'Number of reports per month';
+            }
+            rotChart.data.labels = labels;
+            rotChart.data.datasets[0].data = data;
+            rotChart.update();
+
+            updateSummaryTable(filtered, previous);
+        }
+
+        function getDailyReportCounts(reports, days) {
+            const labels = [];
+            const data = [];
+            const now = new Date();
+            for (let i = days - 1; i >= 0; i--) {
+                const d = new Date(now);
+                d.setDate(d.getDate() - i);
+                d.setHours(0, 0, 0, 0);
+                const next = new Date(d);
+                next.setDate(next.getDate() + 1);
+                const count = (reports || []).filter(r => {
+                    const t = new Date(r.created_at);
+                    return t >= d && t < next;
+                }).length;
+                labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+                data.push(count);
+            }
+            return { labels, data };
+        }
+
+        function getWeeklyReportCounts(reports, weeks) {
+            const labels = [];
+            const data = [];
+            const now = new Date();
+            now.setHours(23, 59, 59, 999);
+            for (let i = weeks - 1; i >= 0; i--) {
+                const weekEnd = new Date(now);
+                weekEnd.setDate(weekEnd.getDate() - i * 7);
+                const weekStart = new Date(weekEnd);
+                weekStart.setDate(weekStart.getDate() - 6);
+                weekStart.setHours(0, 0, 0, 0);
+                weekEnd.setHours(23, 59, 59, 999);
+                const count = (reports || []).filter(r => {
+                    const t = new Date(r.created_at);
+                    return t >= weekStart && t <= weekEnd;
+                }).length;
+                labels.push('W' + (weeks - i) + ' ' + weekStart.toLocaleDateString('en-US', { month: 'short' }));
+                data.push(count);
+            }
+            return { labels, data };
+        }
+
+        function getMonthlyReportCounts(reports, months) {
+            const labels = [];
+            const data = [];
+            const now = new Date();
+            for (let i = months - 1; i >= 0; i--) {
+                const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                const next = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+                const count = (reports || []).filter(r => {
+                    const t = new Date(r.created_at);
+                    return t >= date && t < next;
+                }).length;
+                labels.push(date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }));
+                data.push(count);
+            }
+            return { labels, data };
+        }
+
+        function updateSummaryTable(filtered, previous) {
+            const emergencyFiltered = filterEmergencyReports(filtered);
+            const emergencyPrev = filterEmergencyReports(previous);
+            const fmt = (n) => n == null || n === '' ? '—' : n;
+            const avgResp = (r) => calculateAverageResponseTime(r);
+            const critical = (r) => (r || []).filter(x => x.priority === 1).length;
+            const resolved = (r) => (r || []).filter(x => (x.status || '').toLowerCase() === 'completed').length;
+            const totalF = emergencyFiltered.length, totalP = emergencyPrev.length;
+            const resF = resolved(filtered), resP = resolved(previous);
+            const respF = avgResp(filtered), respP = avgResp(previous);
+            const critF = critical(emergencyFiltered), critP = critical(emergencyPrev);
+            const change = (curr, prev, invert) => {
+                if (prev === 0) return curr > 0 ? (invert ? '↓ new' : '↑ new') : '—';
+                const pct = Math.round(((curr - prev) / prev) * 100);
+                if (pct === 0) return '—';
+                const s = pct > 0 ? '+' + pct + '%' : pct + '%';
+                return (pct > 0 && invert) || (pct < 0 && !invert) ? '↓ ' + s : '↑ ' + s;
+            };
+            const setCell = (id, val, cssClass) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.textContent = val;
+                el.classList.remove('change-up', 'change-down', 'change-neutral');
+                if (cssClass) el.classList.add(cssClass);
+            };
+            setCell('sumTotal', fmt(totalF));
+            setCell('sumPrevTotal', fmt(totalP));
+            setCell('sumChangeTotal', change(totalF, totalP, false), totalF >= totalP ? 'change-up' : 'change-down');
+            setCell('sumResolved', fmt(resF));
+            setCell('sumPrevResolved', fmt(resP));
+            setCell('sumChangeResolved', change(resF, resP, false), resF >= resP ? 'change-up' : 'change-down');
+            setCell('sumResponse', fmt(respF));
+            setCell('sumPrevResponse', fmt(respP));
+            setCell('sumChangeResponse', change(respF, respP, true), respF !== respP ? (respF <= respP ? 'change-up' : 'change-down') : 'change-neutral');
+            setCell('sumCritical', fmt(critF));
+            setCell('sumPrevCritical', fmt(critP));
+            setCell('sumChangeCritical', change(critF, critP, true), critF !== critP ? (critF <= critP ? 'change-up' : 'change-down') : 'change-neutral');
+        }
+
+        // Calculate monthly trends (last 12 calendar months; same buckets as getLast12Months)
+        function calculateMonthlyTrends(reports) {
+            const monthlyData = new Array(12).fill(0);
+            const now = new Date();
+            for (let i = 11; i >= 0; i--) {
+                const monthStart = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                const monthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
+                const count = (reports || []).filter(r => {
+                    const t = new Date(r.created_at);
+                    return t >= monthStart && t < monthEnd;
+                }).length;
+                monthlyData[11 - i] = count;
+            }
+            return monthlyData;
+        }
+
+        // Get last 12 months labels (full year to avoid digit "2" in "25"/"26")
+        function getLast12Months() {
+            const months = [];
+            const now = new Date();
+            
+            for (let i = 11; i >= 0; i--) {
+                const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                months.push(date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }));
+            }
+            
+            return months;
+        }
+
+        // Show loading state
+        function showLoadingState() {
+            // Add loading indicators to cards
+            document.querySelectorAll('.analytics-card-number').forEach(el => {
+                el.textContent = '...';
+            });
+        }
+
+        // Hide loading state
+        function hideLoadingState() {
+            // Loading state is handled by updateOverviewCards()
+        }
+
+        // Export analytics
+        function exportAnalytics(format) {
+            const { filtered, previous } = getFilteredReports();
+            const reports = filtered;
+            const emergencyReports = filterEmergencyReports(reports);
+            const dateRangeLabel = 'Last_' + currentDateRange + '_days';
+            const timestamp = new Date().toISOString().slice(0, 10);
+            if (format === 'excel' || format === 'csv') {
+                const rows = [
+                    ['LSPU Emergency Response - Analytics Export', ''],
+                    ['Date range', 'Last ' + currentDateRange + ' days'],
+                    ['Exported', new Date().toLocaleString()],
+                    [''],
+                    ['Summary', 'This period', 'Previous period'],
+                    ['Total reports (emergencies only)', emergencyReports.length, previous.length],
+                    ['Resolved', reports.filter(r => (r.status || '').toLowerCase() === 'completed').length, previous.filter(r => (r.status || '').toLowerCase() === 'completed').length],
+                    ['Avg response time', calculateAverageResponseTime(reports), calculateAverageResponseTime(previous)],
+                    [''],
+                    ['Reports by type', 'Count'],
+                    ['Fire', emergencyReports.filter(r => (r.corrected_type || r.type || '').toLowerCase() === 'fire').length],
+                    ['Flood', emergencyReports.filter(r => (r.corrected_type || r.type || '').toLowerCase() === 'flood').length],
+                    ['Accident', emergencyReports.filter(r => { const t = (r.corrected_type || r.type || '').toLowerCase(); return t === 'accident' || t === 'vehicle' || t === 'traffic'; }).length],
+                    ['Medical', emergencyReports.filter(r => { const t = (r.corrected_type || r.type || '').toLowerCase(); return t === 'medical' || t === 'health'; }).length],
+                    ['Other', emergencyReports.filter(r => !['fire','flood','accident','vehicle','traffic','medical','health'].includes((r.corrected_type || r.type || '').toLowerCase())).length],
+                    [''],
+                    ['Report list', 'ID', 'Type', 'Status', 'Priority', 'Created at'],
+                    ...reports.slice(0, 500).map(r => [r.id || '', (r.corrected_type || r.type || ''), (r.status || ''), (r.priority || ''), (r.created_at || '')])
+                ];
+                const csv = rows.map(row => row.map(cell => '"' + String(cell).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+                const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'analytics_' + dateRangeLabel + '_' + timestamp + '.csv';
+                a.click();
+                URL.revokeObjectURL(a.href);
+                if (window.emergencySystem && window.emergencySystem.showSuccess) {
+                    window.emergencySystem.showSuccess('Export downloaded (CSV). Open in Excel or Sheets.');
+                } else {
+                    alert('Export downloaded as CSV. Open in Excel or Google Sheets.');
+                }
+                return;
+            }
+            if (format === 'pdf') {
+                if (window.emergencySystem && window.emergencySystem.showSuccess) {
+                    window.emergencySystem.showSuccess('For a full PDF report, use Export Excel to get the data, then print or save as PDF from your spreadsheet.');
+                } else {
+                    alert('For a full PDF report, use "Export Excel Data" to download the data, then open in Excel/Sheets and use File → Print → Save as PDF.');
+                }
+            }
+        }
+
+        // Refresh analytics
+        async function refreshAnalytics() {
+            await loadAnalyticsData();
+        }
+
+        // Update date range
+        function updateDateRange() {
+            currentDateRange = parseInt(document.getElementById('dateRange').value);
+            loadAnalyticsData();
+        }
+
+        // Show logout confirmation modal
+        function showLogoutConfirm() {
+            const modal = document.getElementById('logoutModal');
+            modal.classList.remove('hidden');
+        }
+        
+        // Close logout modal
+        function closeLogoutModal() {
+            const modal = document.getElementById('logoutModal');
+            modal.classList.add('hidden');
+        }
+        
+        // Confirm and execute logout
+        async function confirmLogout() {
+            try {
+                // Close modal first
+                closeLogoutModal();
+                
+                // Show loading state (optional)
+                if (window.emergencySystem && window.emergencySystem.showSuccess) {
+                    window.emergencySystem.showSuccess('Logging out...');
+                }
+                
+                // Perform logout
+                await window.emergencySystem.signOut();
+                window.location.href = 'login.html';
+            } catch (error) {
+                console.error('Logout error:', error);
+                if (window.emergencySystem && window.emergencySystem.showError) {
+                    window.emergencySystem.showError('Failed to logout. Please try again.');
+                }
+            }
+        }
+        
+        // Close modal when clicking outside
+        document.addEventListener('click', function(event) {
+            const modal = document.getElementById('logoutModal');
+            if (event.target === modal) {
+                closeLogoutModal();
+            }
+        });
+        
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                const modal = document.getElementById('logoutModal');
+                if (!modal.classList.contains('hidden')) {
+                    closeLogoutModal();
+                }
+            }
+        });
+    </script>
+
+    <!-- Logout Confirmation Modal -->
+    <div id="logoutModal" class="logout-modal hidden">
+        <div class="logout-modal-overlay" onclick="closeLogoutModal()"></div>
+        <div class="logout-modal-content">
+            <div class="logout-modal-icon"><i class="bi bi-box-arrow-right"></i></div>
+            <h3 class="logout-modal-title">Confirm Logout</h3>
+            <p class="logout-modal-message">Are you sure you want to log out of the system?</p>
+            <div class="logout-modal-buttons">
+                <button class="logout-modal-btn cancel" onclick="closeLogoutModal()">
+                    <i class="bi bi-x-circle"></i> Cancel
+                </button>
+                <button class="logout-modal-btn confirm" onclick="confirmLogout()">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <style>
+    </style>
+</body>
+</html>

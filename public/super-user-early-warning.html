@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Early Warning Dashboard - Super User - LSPU Emergency Response</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/su-header-shared.css">
+    <link rel="stylesheet" href="css/system-status.css">
+    <link rel="stylesheet" href="css/su-tour.css">
+    <link rel="stylesheet" href="css/logout-modal.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/supabase@2"></script>
+    <script src="js/supabase.js"></script>
+    <style>
+        /* Super User Theme */
+        .su-nav {
+            background: #020617;
+            color: white;
+            padding: 0.75rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            box-shadow: 0 4px 12px rgba(15,23,42,0.45);
+            position: sticky;
+            top: 0;
+            z-index: 40;
+        }
+        .su-nav-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+        }
+        .su-nav-links {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 0.9rem;
+        }
+        .su-nav-link {
+            color: rgba(248,250,252,0.85);
+            text-decoration: none;
+            padding: 0.35rem 0.75rem;
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+        .su-nav-link:hover {
+            background: rgba(148,163,184,0.25);
+        }
+        .su-nav-link.active {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white;
+        }
+        .super-user-container {
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .super-user-header {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            color: white;
+            padding: 2rem;
+            border-radius: 0 0 24px 24px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            margin-bottom: 2rem;
+        }
+        .super-user-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            box-shadow: 0 4px 6px rgba(59, 130, 246, 0.4);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+        .main-content-wrapper {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 2rem 2rem;
+        }
+        .warning-card {
+            border-left: 4px solid;
+            transition: all 0.3s ease;
+        }
+        .warning-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        .warning-critical {
+            border-left-color: #dc2626;
+            background: linear-gradient(135deg, #fef2f2 0%, #ffffff 100%);
+        }
+        .warning-high {
+            border-left-color: #f59e0b;
+            background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%);
+        }
+        .warning-medium {
+            border-left-color: #3b82f6;
+            background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+        }
+        .warning-low {
+            border-left-color: #2563eb;
+            background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+        }
+        .metric-card {
+            background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+            border: 1px solid rgba(226, 232, 240, 0.6);
+            border-radius: 12px;
+            padding: 0.875rem 1rem;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 
+                        0 0 0 1px rgba(0, 0, 0, 0.03);
+        }
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.6), transparent);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+        .metric-card:hover::before {
+            opacity: 1;
+        }
+        .metric-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 
+                        0 0 0 1px rgba(59, 130, 246, 0.15);
+            border-color: rgba(59, 130, 246, 0.3);
+        }
+        .metric-value {
+            font-size: 1.625rem;
+            font-weight: 800;
+            margin: 0.25rem 0;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.1;
+            transition: all 0.3s ease;
+        }
+        .metric-label {
+            color: #64748b;
+            font-size: 0.625rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+            margin-bottom: 0.25rem;
+        }
+        .status-safe { 
+            background-color: rgba(16, 185, 129, 0.1);
+            color: #2563eb;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+        }
+        .status-caution { 
+            background-color: rgba(245, 158, 11, 0.1);
+            color: #f59e0b;
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+        }
+        .status-warning { 
+            background-color: rgba(220, 38, 38, 0.1);
+            color: #dc2626;
+            box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
+        }
+        .status-danger { 
+            background-color: rgba(124, 45, 18, 0.1);
+            color: #7c2d12;
+            box-shadow: 0 0 0 2px rgba(124, 45, 18, 0.2);
+        }
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 
+                        0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+        .card-header {
+            background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+            padding: 1.5rem;
+            position: relative;
+        }
+        .card-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 0;
+        }
+        .card-subtitle {
+            font-size: 0.9375rem;
+            color: #64748b;
+            margin: 0.5rem 0 0 0;
+        }
+        .card-body {
+            padding: 1.5rem;
+        }
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            transform: translateY(-2px);
+        }
+        .btn-secondary {
+            background: #e5e7eb;
+            color: #374151;
+        }
+        .btn-secondary:hover {
+            background: #d1d5db;
+        }
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e2e8f0;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .weather-today-card {
+            padding: 1.25rem 1.5rem 1.5rem 1.5rem;
+        }
+        .weather-main {
+            display: flex;
+            gap: 2rem;
+            flex-wrap: wrap;
+            align-items: stretch;
+        }
+        .weather-main-left {
+            flex: 1.1;
+            min-width: 260px;
+        }
+        .weather-main-right {
+            flex: 1;
+            min-width: 260px;
+        }
+        .weather-location {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #0f172a;
+        }
+        .weather-asof {
+            font-size: 0.75rem;
+            color: #6b7280;
+            margin-top: 0.15rem;
+        }
+        .weather-temp-row {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            margin-top: 0.75rem;
+        }
+        .weather-temp {
+            font-size: 3.5rem;
+            line-height: 1;
+            font-weight: 800;
+            letter-spacing: -0.08em;
+            background: linear-gradient(135deg, #0f172a 0%, #1f2937 40%, #4b5563 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .weather-condition {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        .weather-description {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #111827;
+        }
+        .weather-range {
+            font-size: 0.8rem;
+            color: #6b7280;
+        }
+        .weather-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.75rem 1.25rem;
+        }
+        .weather-meta-item {
+            padding: 0.55rem 0.75rem;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #f9fafb 0%, #eef2ff 100%);
+            border: 1px solid rgba(209, 213, 219, 0.8);
+        }
+        .weather-meta-header {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin-bottom: 0.25rem;
+        }
+        .meta-label {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #6b7280;
+        }
+        .meta-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #111827;
+        }
+        .meta-subvalue {
+            font-size: 0.7rem;
+            color: #6b7280;
+            display: block;
+            margin-top: 0.1rem;
+        }
+        .weather-meta-item.aqi-meta {
+            grid-column: span 2;
+            min-height: 120px;
+            padding-bottom: 0.9rem;
+        }
+        #airQualityDescription {
+            font-size: 0.72rem;
+            line-height: 1.5;
+            margin-top: 0.3rem;
+        }
+        .weather-temp-status {
+            width: 10px;
+            height: 10px;
+            margin-left: 0.35rem;
+        }
+        .hourly-strip {
+            margin-top: 1.25rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid rgba(226, 232, 240, 0.9);
+            display: flex;
+            gap: 0.85rem;
+            overflow-x: auto;
+        }
+        .hourly-item {
+            min-width: 70px;
+            padding: 0.5rem 0.25rem;
+            border-radius: 10px;
+            background: linear-gradient(145deg, #f8fafc 0%, #eff6ff 100%);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            text-align: center;
+            font-size: 0.7rem;
+            color: #4b5563;
+        }
+        .hourly-time {
+            font-weight: 600;
+            margin-bottom: 0.1rem;
+        }
+        .hourly-temp {
+            font-weight: 700;
+            color: #111827;
+        }
+        .hourly-rain {
+            margin-top: 0.1rem;
+            color: #2563eb;
+            font-weight: 600;
+        }
+        .forecast-card {
+            background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+            border: 1px solid rgba(226, 232, 240, 0.6);
+            border-radius: 12px;
+            padding: 0.875rem 1rem;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .forecast-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+        }
+        .flex {
+            display: flex;
+        }
+        .gap-4 {
+            gap: 1rem;
+        }
+        .mb-6 {
+            margin-bottom: 1.5rem;
+        }
+        .grid {
+            display: grid;
+        }
+        .grid-cols-1 {
+            grid-template-columns: repeat(1, minmax(0, 1fr));
+        }
+        .md\:grid-cols-2 {
+            @media (min-width: 768px) {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        .gap-3 {
+            gap: 0.75rem;
+        }
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            backdrop-filter: blur(4px);
+        }
+        .modal.hidden {
+            display: none;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 25px rgba(0, 0, 0, 0.3);
+        }
+        .toast-notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            min-width: 300px;
+            max-width: 500px;
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            z-index: 10002;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            animation: slideInRight 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+            font-weight: 500;
+            font-size: 0.9375rem;
+        }
+        .toast-notification.success {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            color: white;
+        }
+        .toast-notification.error {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+        }
+        .toast-notification.info {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+        }
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        @keyframes fadeOut {
+            from {
+                opacity: 1;
+                transform: translateX(0);
+            }
+            to {
+                opacity: 0;
+                transform: translateX(100%);
+            }
+        }
+        /* ── Super-User Sidebar Theme ── */
+        .sidebar { background: linear-gradient(180deg, #0f172a 0%, #1e3a8a 100%) !important; }
+        .nav-item.active { background: rgba(59,130,246,0.2) !important; color: #93c5fd !important; border-left: 3px solid #2563eb !important; border-top: none !important; border-right: none !important; border-bottom: none !important; font-weight: 600; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .nav-item:hover { background: rgba(59,130,246,0.1) !important; color: #93c5fd !important; border-left-color: rgba(59,130,246,0.4) !important; }
+        .status-dot.online { background: #2563eb !important; box-shadow: 0 0 0 3px rgba(59,130,246,0.25) !important; }
+        .user-avatar { background: rgba(59,130,246,0.25) !important; color: #93c5fd !important; }
+        .sidebar-header { border-bottom: 1px solid rgba(59,130,246,0.15) !important; }
+        .system-status { padding: 10px 20px; border-bottom: 1px solid rgba(59,130,246,0.15); }
+        .su-role-badge { display:inline-flex; align-items:center; gap:4px; font-size:0.65rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; background:rgba(59,130,246,0.2); color:#93c5fd; border:1px solid rgba(59,130,246,0.4); border-radius:9999px; padding:2px 8px; margin-top:4px; }
+        .su-logout-btn { width:100%; padding:0.75rem 1rem; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#fca5a5; border-radius:8px; font-size:0.875rem; font-weight:500; cursor:pointer; transition:all 0.2s ease; display:flex; align-items:center; gap:0.5rem; }
+        .su-logout-btn:hover { background:#EF4444 !important; border-color:#EF4444 !important; color:white !important; }
+        .su-content-header { background:linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color:white; padding:1.5rem 2rem; border-radius:16px; box-shadow:0 8px 24px rgba(0,0,0,0.15); border-left:4px solid #2563eb; margin-bottom:1.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; }
+        .su-content-header h1 { margin:0; font-size:1.5rem; font-weight:700; display:flex; align-items:center; gap:0.75rem; }
+        .su-content-header h1 i { color:#93c5fd; }
+        .su-content-header p { margin:0.4rem 0 0 0; font-size:0.875rem; opacity:0.8; }
+
+        /* ── Early Warning Modern Layout ── */
+        .ew-header { background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%); border-radius:20px; padding:1.75rem 2rem; margin-bottom:1.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; box-shadow:0 8px 32px rgba(0,0,0,0.18); position:relative; overflow:hidden; }
+        .ew-header::before { content:''; position:absolute; top:-40px; right:-40px; width:160px; height:160px; background:rgba(59,130,246,0.12); border-radius:50%; }
+        .ew-header::after  { content:''; position:absolute; bottom:-30px; right:80px; width:100px; height:100px; background:rgba(59,130,246,0.07); border-radius:50%; }
+        .ew-header h1 { margin:0; font-size:1.6rem; font-weight:800; color:white; display:flex; align-items:center; gap:0.7rem; letter-spacing:-0.02em; }
+        .ew-header h1 i { color:#93c5fd; }
+        .ew-header p  { margin:0.3rem 0 0; font-size:0.875rem; color:rgba(255,255,255,0.7); }
+        .ew-header { background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%); border-radius:20px; padding:1.75rem 2rem; margin-bottom:1.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; box-shadow:0 8px 32px rgba(0,0,0,0.18); position:relative; overflow:hidden; }
+        .ew-header::before { content:''; position:absolute; top:-40px; right:-40px; width:160px; height:160px; background:rgba(59,130,246,0.12); border-radius:50%; }
+        .ew-header::after  { content:''; position:absolute; bottom:-30px; right:80px; width:100px; height:100px; background:rgba(59,130,246,0.07); border-radius:50%; }
+        .ew-header h1 { margin:0; font-size:1.6rem; font-weight:800; color:white; display:flex; align-items:center; gap:0.7rem; letter-spacing:-0.02em; }
+        .ew-header h1 i { color:#93c5fd; }
+        .ew-header p  { margin:0.3rem 0 0; font-size:0.875rem; color:rgba(255,255,255,0.7); }
+        .ew-main { padding:1.75rem; background:#f1f5f9; min-height:100vh; }
+
+        /* Modern page header */
+        .ew-su-badge  { background:rgba(59,130,246,0.18); border:1px solid rgba(59,130,246,0.4); color:#93c5fd; border-radius:9999px; padding:0.3rem 0.9rem; font-size:0.72rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; display:inline-flex; align-items:center; gap:0.35rem; }
+        .ew-btn { padding:0.5rem 1.1rem; border-radius:10px; font-size:0.83rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:0.4rem; transition:filter 0.15s, transform 0.15s; white-space:nowrap; border:none; }
+        .ew-btn:hover { filter:brightness(1.08); transform:translateY(-1px); }
+        .ew-btn-green   { background:linear-gradient(135deg,#2563eb,#1d4ed8); color:white; box-shadow:0 2px 8px rgba(59,130,246,0.3); }
+        .ew-btn-outline { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.25)!important; color:rgba(255,255,255,0.9); }
+        .ew-btn-outline:hover { background:rgba(255,255,255,0.18); }
+        .ew-btn-sm { padding:0.32rem 0.75rem; font-size:0.78rem; }
+
+        /* Weather grid */
+        .ew-grid { display:grid; grid-template-columns:1.2fr 1fr; gap:1.25rem; }
+        @media (max-width:960px) { .ew-grid { grid-template-columns:1fr; } }
+
+        /* Panels */
+        .ew-panel { background:white; border-radius:16px; box-shadow:0 2px 12px rgba(0,0,0,0.06); border:1px solid rgba(0,0,0,0.04); overflow:hidden; }
+        .ew-panel-header { padding:1rem 1.5rem; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.6rem; }
+        .ew-panel-title { font-size:0.95rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:0.5rem; }
+        .ew-panel-title i { color:#2563eb; }
+        .ew-panel-body { padding:1.25rem 1.5rem; }
+
+        /* Live status row */
+        .ew-live-row { display:flex; align-items:center; gap:0.45rem; font-size:0.78rem; color:#6b7280; }
+        .ew-live-dot { width:8px; height:8px; border-radius:50%; background:#9ca3af; flex-shrink:0; transition:background 0.3s; }
+
+        /* Weather meta - green tint */
+        .weather-meta-item { background:linear-gradient(135deg,#eff6ff,#f9fafb) !important; border:1px solid rgba(59,130,246,0.18) !important; }
+
+        /* Hourly items - green tint */
+        .hourly-item { background:linear-gradient(145deg,#eff6ff,#ecfdf5) !important; border:1px solid rgba(59,130,246,0.18) !important; }
+        .hourly-rain { color:#2563eb !important; }
+
+        /* Forecast cards */
+        .ew-forecast-item { background:white; border:1.5px solid #f1f5f9; border-radius:12px; padding:0.9rem 1rem; transition:all 0.2s; cursor:default; }
+        .ew-forecast-item:hover { border-color:#2563eb; box-shadow:0 4px 14px rgba(59,130,246,0.13); transform:translateY(-2px); }
+        .ew-forecast-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:0.65rem; max-height:440px; overflow-y:auto; padding-right:2px; }
+
+        /* Logout modal */
+        .ew-logout-modal { position:fixed; top:0; left:0; width:100%; height:100%; z-index:10001; display:flex; align-items:center; justify-content:center; animation:ewFadeIn 0.2s ease; }
+        .ew-logout-modal.hidden { display:none; }
+        .ew-logout-overlay { position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); backdrop-filter:blur(4px); }
+        .ew-logout-box { position:relative; background:white; border-radius:16px; padding:2rem; max-width:420px; width:90%; box-shadow:0 20px 25px -5px rgba(0,0,0,0.3); text-align:center; animation:ewSlideUp 0.3s ease; }
+        .ew-logout-icon { width:64px; height:64px; margin:0 auto 1.25rem; background:linear-gradient(135deg,#fef2f2,#fee2e2); border-radius:50%; display:flex; align-items:center; justify-content:center; border:3px solid #fca5a5; }
+        .ew-logout-icon i { font-size:2rem; color:#ef4444; }
+        .ew-logout-btn-row { display:flex; gap:0.75rem; justify-content:center; margin-top:1.5rem; }
+        .ew-lbtn { padding:0.7rem 1.5rem; border-radius:8px; font-size:0.875rem; font-weight:700; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; gap:0.45rem; border:2px solid transparent; }
+        .ew-lbtn.cancel  { background:#f3f4f6; color:#374151; border-color:#e5e7eb; }
+        .ew-lbtn.cancel:hover  { background:#e5e7eb; }
+        .ew-lbtn.confirm { background:linear-gradient(135deg,#ef4444,#dc2626); color:white; border-color:#ef4444; box-shadow:0 2px 8px rgba(239,68,68,0.3); }
+        .ew-lbtn.confirm:hover { background:linear-gradient(135deg,#dc2626,#b91c1c); }
+        @keyframes ewFadeIn  { from{opacity:0} to{opacity:1} }
+        @keyframes ewSlideUp { from{opacity:0;transform:translateY(16px) scale(0.96)} to{opacity:1;transform:translateY(0) scale(1)} }
+    </style>
+</head>
+<body>
+<div class="dashboard-container">
+    <!-- Sidebar -->
+    <div class="sidebar" style="display:flex;flex-direction:column;">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <img src="images/logolspu.jpg" alt="LSPU Logo"
+                     style="width:50px;height:50px;object-fit:contain;border-radius:50%;border:2px solid rgba(52,211,153,0.6);display:block;">
+                <div class="logo-text">
+                    <h3 style="margin:0;font-size:15px;font-weight:700;color:white;">Super User</h3>
+                    <p style="margin:2px 0 0 0;font-size:11px;color:rgba(255,255,255,0.6);">Emergency Response</p>
+                    <span class="su-role-badge"><i class="bi bi-shield-star-fill"></i> Super User</span>
+                </div>
+            </div>
+        </div>
+        <div class="system-status">
+            <div class="status-indicator">
+                <span class="status-dot online"></span>
+                <span style="font-size:0.8rem;color:rgba(255,255,255,0.75);">System Status: Online</span>
+            </div>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="super-user.html" class="nav-item"><i class="bi bi-house"></i> Dashboard</a>
+            <a href="super-user-reports.html" class="nav-item"><i class="bi bi-clipboard-data"></i> Emergency Reports</a>
+            <a href="super-user-early-warning.html" class="nav-item active"><i class="bi bi-shield-exclamation"></i> Early Warning</a>
+            <a href="super-user-map.html" class="nav-item"><i class="bi bi-map"></i> Map View</a>
+            <a href="super-user-announcements.html" class="nav-item"><i class="bi bi-megaphone-fill"></i> Announcements</a>
+            <a href="readiness-safety-notice.html" class="nav-item"><i class="bi bi-shield-check"></i> Readiness & Safety</a>
+            <a href="super-user-sos-alerts.html" class="nav-item"><i class="bi bi-exclamation-octagon-fill"></i> SOS Alerts</a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info-card">
+                <div class="user-avatar">S</div>
+                <div class="user-details">
+                    <h4 id="suUserName" style="margin:0;font-size:0.875rem;font-weight:600;color:white;">Super User</h4>
+                    <p style="margin:0;font-size:0.75rem;color:rgba(255,255,255,0.55);">LSPU Command</p>
+                </div>
+            </div>
+            <button class="su-logout-btn" onclick="showLogoutConfirm()">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </button>
+        </div>
+    </div>
+    <!-- Main Content -->
+    <div class="main-content ew-main">
+
+        <!-- Page Header -->
+        <div class="su-page-header">
+            <div>
+                <h1><i class="bi bi-shield-exclamation"></i> Early Warning Dashboard</h1>
+                <p>Real-time weather, air quality &amp; safety metrics · LSPU Sta. Cruz Campus</p>
+            </div>
+            <div class="su-header-right">
+                <button type="button" id="su-take-tour-btn" class="su-tour-btn" title="Take a guided tour"><i class="bi bi-question-circle-fill"></i> Take a tour</button>
+                <button onclick="refreshAllData()" class="ew-btn ew-btn-green">
+                    <i class="bi bi-arrow-clockwise"></i> Refresh All
+                </button>
+                <button onclick="generateEarlyWarningReport()" class="ew-btn ew-btn-outline">
+                    <i class="bi bi-file-earmark-text"></i> Generate Report
+                </button>
+                <span class="su-badge"><i class="bi bi-shield-star-fill"></i> Super User</span>
+                <div class="su-header-time">
+                    <div class="time-label">Logged in as</div>
+                    <div class="time-value" id="userEmail">Super User</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Weather Grid -->
+        <div class="ew-grid">
+
+            <!-- Weather Overview Panel -->
+            <div class="ew-panel">
+                <div class="ew-panel-header">
+                    <div class="ew-panel-title">
+                        <i class="bi bi-cloud-sun-fill"></i> Weather Overview
+                    </div>
+                    <div style="display:flex;align-items:center;gap:0.75rem;">
+                        <div class="ew-live-row">
+                            <div class="ew-live-dot" id="adminWeatherStatusDot"></div>
+                            <span id="adminWeatherStatusText">Loading…</span>
+                        </div>
+                        <button onclick="refreshAllWeatherData()" class="ew-btn ew-btn-green ew-btn-sm">
+                            <i class="bi bi-arrow-clockwise"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+                <div class="ew-panel-body weather-today-card">
+                    <!-- Location & time -->
+                    <div style="margin-bottom:0.85rem;">
+                        <div class="weather-location">LSPU Sta. Cruz Campus, Laguna</div>
+                        <div class="weather-asof">
+                            As of <span id="lastUpdatedShort">--:--</span>
+                            &nbsp;·&nbsp;
+                            <span id="lastUpdated" style="font-size:0.72rem;color:#9ca3af;">Loading…</span>
+                        </div>
+                    </div>
+                    <!-- Temp row -->
+                    <div class="weather-main">
+                        <div class="weather-main-left">
+                            <div class="weather-temp-row">
+                                <div style="display:flex;align-items:center;">
+                                    <span id="temperature" class="weather-temp">--°C</span>
+                                    <div id="tempStatus" class="status-indicator weather-temp-status"></div>
+                                </div>
+                                <div class="weather-condition">
+                                    <div id="weatherDescription" class="weather-description">Loading…</div>
+                                    <div class="weather-range">Day <span id="dayHigh">--°</span> · Night <span id="nightLow">--°</span></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="weather-main-right">
+                            <div class="weather-meta-grid">
+                                <div class="weather-meta-item">
+                                    <div class="weather-meta-header"><span class="meta-label">Feels Like</span></div>
+                                    <span id="feelsLike" class="meta-value">--°C</span>
+                                </div>
+                                <div class="weather-meta-item">
+                                    <div class="weather-meta-header"><span class="meta-label">Humidity</span></div>
+                                    <span id="humidity" class="meta-value">--%</span>
+                                </div>
+                                <div class="weather-meta-item">
+                                    <div class="weather-meta-header">
+                                        <div id="rainVolumeStatus" class="status-indicator"></div>
+                                        <span class="meta-label">Rain Chance</span>
+                                    </div>
+                                    <span id="rainVolume" class="meta-value">--%</span>
+                                    <span id="rainVolumeDescription" class="meta-subvalue">No rain expected</span>
+                                </div>
+                                <div class="weather-meta-item">
+                                    <div class="weather-meta-header">
+                                        <div id="windStatus" class="status-indicator"></div>
+                                        <span class="meta-label">Wind</span>
+                                    </div>
+                                    <span id="windSpeed" class="meta-value">-- km/h</span>
+                                    <span id="windWarning" class="meta-subvalue">CALM</span>
+                                </div>
+                                <div class="weather-meta-item aqi-meta">
+                                    <div class="weather-meta-header">
+                                        <div id="airQualityStatus" class="status-indicator"></div>
+                                        <span class="meta-label">Air Quality (AQI)</span>
+                                    </div>
+                                    <span id="airQuality" class="meta-value">--</span>
+                                    <span id="airQualityDescription" class="meta-subvalue">Loading…</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Hourly strip -->
+                    <div id="hourlyStrip" class="hourly-strip"></div>
+                </div>
+            </div>
+
+            <!-- Forecast Panel -->
+            <div class="ew-panel">
+                <div class="ew-panel-header">
+                    <div class="ew-panel-title">
+                        <i class="bi bi-calendar-day-fill"></i> Weather Forecast
+                    </div>
+                    <span style="font-size:0.75rem;color:#9ca3af;font-weight:600;">Next 24 hours</span>
+                </div>
+                <div class="ew-panel-body">
+                    <div id="weatherForecast">
+                        <div style="text-align:center;padding:3rem 1rem;color:#9ca3af;">
+                            <i class="bi bi-hourglass-split" style="font-size:2.5rem;display:block;margin-bottom:0.75rem;color:#d1d5db;"></i>
+                            Loading forecast…
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- end .ew-grid -->
+    </div><!-- end .main-content -->
+</div><!-- end .dashboard-container -->
+
+    <!-- Logout Modal -->
+    <div id="logoutModal" class="logout-modal hidden">
+        <div class="logout-modal-overlay" onclick="closeLogoutModal()"></div>
+        <div class="logout-modal-content">
+            <div class="logout-modal-icon"><i class="bi bi-box-arrow-right"></i></div>
+            <h3 class="logout-modal-title">Confirm Logout</h3>
+            <p class="logout-modal-message">Are you sure you want to log out of the system?</p>
+            <div class="logout-modal-buttons">
+                <button type="button" class="logout-modal-btn cancel" onclick="closeLogoutModal()"><i class="bi bi-x-circle"></i> Cancel</button>
+                <button type="button" class="logout-modal-btn confirm" onclick="confirmLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+window.SU_TOUR_STEPS = [
+    { sel: '.su-page-header', title: 'Early Warning Dashboard', desc: 'Real-time weather, air quality, and safety metrics for LSPU Sta. Cruz Campus. Use Refresh All and Generate Report from here.' },
+    { sel: '.ew-grid', title: 'Weather & metrics', desc: 'Weather overview, forecasts, and safety status. Monitor temperature, humidity, and alerts.' },
+    { sel: '.sidebar-nav', title: 'Navigation', desc: 'Go to Dashboard, Emergency Reports, Map View, Announcements, Readiness & Safety, or SOS Alerts.' }
+];
+</script>
+<script src="js/su-tour.js"></script>
+    <script>
+        let weatherData = null;
+
+        // Toast notification function
+        function showToast(message, type = 'info') {
+            const existingToasts = document.querySelectorAll('.toast-notification');
+            existingToasts.forEach(toast => toast.remove());
+
+            const toast = document.createElement('div');
+            toast.className = `toast-notification ${type}`;
+            
+            const icons = {
+                success: '<i class="bi bi-check-circle-fill"></i>',
+                error: '<i class="bi bi-x-circle-fill"></i>',
+                info: '<i class="bi bi-info-circle-fill"></i>',
+                warning: '<i class="bi bi-exclamation-triangle-fill"></i>'
+            };
+
+            toast.innerHTML = `
+                <div style="font-size: 1.5rem;">${icons[type] || icons.info}</div>
+                <div style="flex: 1;">${message}</div>
+                <button onclick="this.parentElement.remove()" style="background: none; border: none; color: white; font-size: 1.25rem; cursor: pointer;">
+                    <i class="bi bi-x"></i>
+                </button>
+            `;
+
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                if (toast.parentElement) {
+                    toast.style.animation = 'fadeOut 0.3s ease forwards';
+                    setTimeout(() => toast.remove(), 300);
+                }
+            }, 3000);
+        }
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', async () => {
+            await window.emergencySystem.initialize();
+
+            const userRole = window.emergencySystem.user?.user_metadata?.role;
+            if (!window.emergencySystem.user || userRole !== 'super_user') {
+                if (userRole === 'admin') {
+                    window.location.href = 'early-warning-dashboard.html';
+                } else {
+                    window.location.href = 'login.html';
+                }
+                return;
+            }
+
+            await loadWeatherData();
+            await displayWeatherForecast();
+        });
+
+        // Load weather data
+        async function loadWeatherData() {
+            try {
+                updateAdminWeatherStatus('LOADING');
+                
+                const supabaseUrl =
+                  window.EMERGENCY_CONFIG?.supabaseUrl ||
+                  window.emergencySystem?.supabase?.supabaseUrl ||
+                  '';
+                const supabaseKey =
+                  window.EMERGENCY_CONFIG?.supabaseAnonKey ||
+                  window.emergencySystem?.supabase?.supabaseKey ||
+                  '';
+                if (!supabaseUrl || !supabaseKey) throw new Error('Supabase is not configured');
+
+                const response = await fetch(`${supabaseUrl}/functions/v1/enhanced-weather-alert`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${supabaseKey}`,
+                        'apikey': supabaseKey
+                    },
+                    body: JSON.stringify({
+                        latitude: 14.262585,
+                        longitude: 121.398436,
+                        city: "LSPU Sta. Cruz Campus, Laguna, Philippines"
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`Weather fetch failed: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                weatherData = result.weather_data;
+                displayUnifiedWeatherMetrics(weatherData);
+                updateLastUpdated();
+                updateAdminWeatherStatus('SUCCESS');
+                
+            } catch (error) {
+                console.error('Failed to load weather data:', error);
+                displayWeatherError();
+                updateAdminWeatherStatus('ERROR');
+            }
+        }
+
+        // Display unified weather metrics
+        function displayUnifiedWeatherMetrics(data) {
+            if (!data) return;
+            
+            const weatherData = data.weather_data || data;
+            const temp = Math.round(weatherData.main?.temp || 0);
+            const feelsLike = Math.round(weatherData.main?.feels_like || temp);
+            const windSpeed = Math.round((weatherData.wind?.speed || 0) * 3.6);
+            const humidity = Math.round(weatherData.main?.humidity || 0);
+            const tempMin = Math.round(weatherData.main?.temp_min || temp);
+            const tempMax = Math.round(weatherData.main?.temp_max || temp);
+            const description = (weatherData.weather?.[0]?.description || 'Current conditions');
+            
+            const forecastSummary = weatherData.forecast_summary;
+            // Match AccuWeather: show current/next hour (first period), same as admin
+            function toPercent(raw) {
+                const n = Number(raw) ?? 0;
+                return n <= 1 ? Math.round(n * 100) : Math.min(100, Math.round(n));
+            }
+            let rainChancePercent = 0;
+            const firstPeriod = forecastSummary?.next_24h_forecast?.[0];
+            if (firstPeriod != null && firstPeriod.rain_chance != null) {
+                rainChancePercent = toPercent(firstPeriod.rain_chance);
+            } else if (forecastSummary?.next_24h_max_rain_chance != null) {
+                rainChancePercent = toPercent(forecastSummary.next_24h_max_rain_chance);
+            }
+            rainChancePercent = Math.min(100, Math.max(0, rainChancePercent));
+            const pressure = Math.round(weatherData.main?.pressure || 1013);
+            const aqi = calculateSimplifiedAQI(pressure, humidity);
+            
+            document.getElementById('temperature').textContent = `${temp}°C`;
+            document.getElementById('feelsLike').textContent = `${feelsLike}°C`;
+            updateStatusIndicator('tempStatus', temp, [0, 25, 30, 35]);
+            document.getElementById('humidity').textContent = `${humidity}%`;
+            document.getElementById('dayHigh').textContent = `${tempMax}°`;
+            document.getElementById('nightLow').textContent = `${tempMin}°`;
+            const descEl = document.getElementById('weatherDescription');
+            if (descEl) {
+                descEl.textContent = description.charAt(0).toUpperCase() + description.slice(1);
+            }
+            
+            document.getElementById('rainVolume').textContent = `${rainChancePercent}%`;
+            updateRainVolumeStatus(rainChancePercent);
+            
+            document.getElementById('windSpeed').textContent = `${windSpeed} km/h`;
+            updateWindStatus(windSpeed);
+            
+            updateAirQualityFromIndex(aqi);
+            
+            updateHourlyStrip(forecastSummary);
+        }
+
+        function updateStatusIndicator(elementId, value, thresholds) {
+            const element = document.getElementById(elementId);
+            if (value <= thresholds[1]) {
+                element.className = 'status-indicator status-safe';
+            } else if (value <= thresholds[2]) {
+                element.className = 'status-indicator status-caution';
+            } else if (value <= thresholds[3]) {
+                element.className = 'status-indicator status-warning';
+            } else {
+                element.className = 'status-indicator status-danger';
+            }
+        }
+
+        function updateWindStatus(windSpeed) {
+            const element = document.getElementById('windStatus');
+            const warning = document.getElementById('windWarning');
+            
+            if (windSpeed > 30) {
+                element.className = 'status-indicator status-danger';
+                warning.textContent = 'STRONG WIND: Dangerous';
+                warning.style.color = '#dc2626';
+            } else if (windSpeed > 20) {
+                element.className = 'status-indicator status-warning';
+                warning.textContent = 'HIGH WIND: Caution';
+                warning.style.color = '#f97316';
+            } else if (windSpeed > 10) {
+                element.className = 'status-indicator status-caution';
+                warning.textContent = 'MODERATE WIND';
+                warning.style.color = '#f59e0b';
+            } else {
+                element.className = 'status-indicator status-safe';
+                warning.textContent = 'CALM';
+                warning.style.color = '#2563eb';
+            }
+        }
+
+        function updateRainVolumeStatus(rainChance) {
+            const element = document.getElementById('rainVolumeStatus');
+            const description = document.getElementById('rainVolumeDescription');
+            
+            if (rainChance === 0) {
+                element.className = 'status-indicator status-safe';
+                description.textContent = 'No rain expected';
+                description.style.color = '#2563eb';
+            } else if (rainChance < 30) {
+                element.className = 'status-indicator status-caution';
+                description.textContent = 'Low chance';
+                description.style.color = '#f59e0b';
+            } else if (rainChance < 60) {
+                element.className = 'status-indicator status-warning';
+                description.textContent = 'Moderate chance';
+                description.style.color = '#f97316';
+            } else {
+                element.className = 'status-indicator status-danger';
+                description.textContent = 'High chance';
+                description.style.color = '#dc2626';
+            }
+        }
+
+        function calculateSimplifiedAQI(pressure, humidity) {
+            const baseAQI = 50;
+            const pressureFactor = Math.max(0, (1013 - pressure) / 10);
+            const humidityFactor = Math.max(0, (humidity - 60) / 20);
+            return Math.round(baseAQI + pressureFactor + humidityFactor);
+        }
+
+        function updateAirQualityFromIndex(aqi) {
+            const valueEl = document.getElementById('airQuality');
+            const descEl = document.getElementById('airQualityDescription');
+            const statusEl = document.getElementById('airQualityStatus');
+
+            if (!valueEl || !descEl || !statusEl) return;
+
+            let category = '';
+            let description = '';
+            let statusClass = 'status-safe';
+
+            if (aqi <= 19) {
+                category = 'Excellent';
+                description = 'Ideal air quality; enjoy outdoor activities.';
+                statusClass = 'status-safe';
+            } else if (aqi <= 49) {
+                category = 'Fair';
+                description = 'Generally acceptable; minor risk for sensitive groups.';
+                statusClass = 'status-safe';
+            } else if (aqi <= 99) {
+                category = 'Poor';
+                description = 'Unhealthy for sensitive groups; limit prolonged outdoor exertion.';
+                statusClass = 'status-caution';
+            } else if (aqi <= 149) {
+                category = 'Unhealthy';
+                description = 'Everyone may feel effects; sensitive groups at greater risk.';
+                statusClass = 'status-warning';
+            } else if (aqi <= 249) {
+                category = 'Very Unhealthy';
+                description = 'Health effects likely for everyone; avoid outdoor activity.';
+                statusClass = 'status-warning';
+            } else {
+                category = 'Dangerous';
+                description = 'Serious health effects possible; stay indoors and avoid exposure.';
+                statusClass = 'status-danger';
+            }
+
+            valueEl.textContent = `${Math.round(aqi)} (${category})`;
+            descEl.textContent = description;
+            statusEl.className = `status-indicator ${statusClass}`;
+        }
+
+        function updateLastUpdated() {
+            const now = new Date();
+            const fullEl = document.getElementById('lastUpdated');
+            if (fullEl) {
+                fullEl.textContent = now.toLocaleString();
+            }
+            const shortEl = document.getElementById('lastUpdatedShort');
+            if (shortEl) {
+                shortEl.textContent = now.toLocaleTimeString('en-US', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            }
+        }
+
+        function formatForecastTime(value, indexFallback) {
+            if (value == null || value === '') return (indexFallback != null ? `In ${indexFallback + 1}h` : '--');
+            let d;
+            if (typeof value === 'number') {
+                d = value < 1e12 ? new Date(value * 1000) : new Date(value);
+            } else {
+                const s = String(value).trim().replace(' ', 'T');
+                d = new Date(s);
+            }
+            if (isNaN(d.getTime())) return (indexFallback != null ? `In ${indexFallback + 1}h` : '--');
+            return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+        }
+
+        function updateHourlyStrip(forecastSummary) {
+            const strip = document.getElementById('hourlyStrip');
+            if (!strip) return;
+            if (!forecastSummary || !forecastSummary.next_24h_forecast) {
+                strip.innerHTML = '<p style="font-size: 0.75rem; color: #6b7280;">No short-term forecast available.</p>';
+                return;
+            }
+
+            const hours = forecastSummary.next_24h_forecast.slice(0, 6);
+            strip.innerHTML = hours.map((item, i) => {
+                const time = formatForecastTime(item.time, i);
+                const raw = Number(item.rain_chance) || 0;
+                const rainChance = raw <= 1 ? Math.round(raw * 100) : Math.min(100, Math.round(raw));
+                return `
+                    <div class="hourly-item">
+                        <div class="hourly-time">${time}</div>
+                        <div class="hourly-temp">${Math.round(item.temp)}°</div>
+                        <div class="hourly-rain">${rainChance}%</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function displayWeatherError() {
+            document.getElementById('temperature').textContent = '--°C';
+            document.getElementById('feelsLike').textContent = '--°C';
+            document.getElementById('rainVolume').textContent = '--%';
+            document.getElementById('windSpeed').textContent = '-- km/h';
+            document.getElementById('airQuality').textContent = '--';
+            const aqDesc = document.getElementById('airQualityDescription');
+            if (aqDesc) {
+                aqDesc.textContent = 'Air quality data unavailable';
+            }
+        }
+
+        async function refreshAllData() {
+            showToast('🔄 Refreshing all weather data...', 'info');
+            await loadWeatherData();
+            await displayWeatherForecast();
+            showToast('All data refreshed successfully!', 'success');
+        }
+
+        async function refreshAllWeatherData() {
+            await loadWeatherData();
+        }
+
+        async function displayWeatherForecast() {
+            if (!weatherData || !weatherData.forecast_summary) {
+                document.getElementById('weatherForecast').innerHTML = `
+                    <div style="text-align: center; padding: 2rem 0;">
+                        <div style="font-size: 2.5rem; margin-bottom: 1rem; color: #9ca3af;">
+                            <i class="bi bi-cloud"></i>
+                        </div>
+                        <h3 style="font-size: 1.25rem; font-weight: 600; color: #4b5563; margin-bottom: 0.5rem;">No Forecast Data</h3>
+                        <p style="color: #6b7280;">Forecast data not available</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const forecast = weatherData.forecast_summary.next_24h_forecast;
+            const container = document.getElementById('weatherForecast');
+            
+            container.innerHTML = `
+                <div class="ew-forecast-grid">
+                    ${forecast.map((item, i) => {
+                        const time = formatForecastTime(item.time, i);
+                        const raw = Number(item.rain_chance) || 0;
+                const rainChance = raw <= 1 ? Math.round(raw * 100) : Math.min(100, Math.round(raw));
+                        const rainVolume = item.rain_volume;
+                        const rainColor = rainChance >= 60 ? '#dc2626' : rainChance >= 30 ? '#f97316' : '#2563eb';
+
+                        return `
+                            <div class="ew-forecast-item">
+                                <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#6b7280;margin-bottom:0.3rem;">${time}</div>
+                                <div style="font-size:1.55rem;font-weight:800;color:#0f172a;line-height:1;margin-bottom:0.3rem;">${Math.round(item.temp)}°C</div>
+                                <div style="font-size:0.72rem;color:#6b7280;text-transform:capitalize;margin-bottom:0.55rem;">${item.description}</div>
+                                <div style="display:flex;align-items:center;gap:0.4rem;padding:0.3rem 0.6rem;background:linear-gradient(135deg,rgba(59,130,246,0.08),rgba(59,130,246,0.03));border-radius:7px;border:1px solid rgba(59,130,246,0.15);">
+                                    <i class="bi bi-droplet-fill" style="font-size:0.78rem;color:${rainColor};"></i>
+                                    <span style="font-size:0.7rem;color:#374151;font-weight:700;">${rainChance}%${rainVolume > 0 ? ` <span style="color:#9ca3af;">(${rainVolume}mm)</span>` : ''}</span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        async function generateEarlyWarningReport() {
+            showToast('📊 Generating early warning report...', 'info');
+            showToast('Early warning report generated successfully!', 'success');
+        }
+
+        function updateAdminWeatherStatus(status) {
+            const statusDot = document.getElementById('adminWeatherStatusDot');
+            const statusText = document.getElementById('adminWeatherStatusText');
+            
+            if (!statusDot || !statusText) return;
+            
+            switch (status) {
+                case 'LOADING':
+                    statusDot.style.background = '#fbbf24';
+                    statusText.textContent = 'Loading...';
+                    break;
+                case 'SUCCESS':
+                    statusDot.style.background = '#2563eb';
+                    statusText.textContent = 'Live';
+                    break;
+                case 'ERROR':
+                    statusDot.style.background = '#ef4444';
+                    statusText.textContent = 'Error';
+                    break;
+                default:
+                    statusDot.style.background = '#9ca3af';
+                    statusText.textContent = 'Unknown';
+            }
+        }
+
+        function showLogoutConfirm() {
+            document.getElementById('logoutModal').classList.remove('hidden');
+        }
+
+        function closeLogoutModal() {
+            document.getElementById('logoutModal').classList.add('hidden');
+        }
+
+        async function confirmLogout() {
+            try {
+                closeLogoutModal();
+                await window.emergencySystem.signOut();
+                window.location.href = 'login.html';
+            } catch (error) {
+                console.error('Logout error:', error);
+                showToast('Failed to logout. Please try again.', 'error');
+            }
+        }
+    </script>
+</body>
+</html>

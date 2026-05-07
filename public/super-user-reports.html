@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super User • Reports - LSPU Emergency Response System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/su-header-shared.css">
+    <link rel="stylesheet" href="css/system-status.css">
+    <link rel="stylesheet" href="css/su-tour.css">
+    <link rel="stylesheet" href="css/logout-modal.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/supabase@2"></script>
+    <script src="js/supabase.js"></script>
+    <style>
+        /* ── Super-User Sidebar Theme ── */
+        .sidebar { background: linear-gradient(180deg, #0f172a 0%, #1e3a8a 100%) !important; }
+        .nav-item.active { background: rgba(37,99,235,0.2) !important; color: #93c5fd !important; border-left: 3px solid #2563eb !important; border-top: none !important; border-right: none !important; border-bottom: none !important; font-weight: 600; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .nav-item:hover { background: rgba(37,99,235,0.1) !important; color: #93c5fd !important; border-left-color: rgba(37,99,235,0.4) !important; }
+        .status-dot.online { background: #2563eb !important; box-shadow: 0 0 0 3px rgba(37,99,235,0.25) !important; }
+        .user-avatar { background: rgba(37,99,235,0.25) !important; color: #93c5fd !important; }
+        .sidebar-header { border-bottom: 1px solid rgba(37,99,235,0.15) !important; }
+        .system-status { padding: 10px 20px; border-bottom: 1px solid rgba(37,99,235,0.15); }
+        .su-role-badge { display:inline-flex; align-items:center; gap:4px; font-size:0.65rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; background:rgba(37,99,235,0.2); color:#93c5fd; border:1px solid rgba(37,99,235,0.4); border-radius:9999px; padding:2px 8px; margin-top:4px; }
+        .su-logout-btn { width:100%; padding:0.75rem 1rem; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#fca5a5; border-radius:8px; font-size:0.875rem; font-weight:500; cursor:pointer; transition:all 0.2s ease; display:flex; align-items:center; gap:0.5rem; }
+        .su-logout-btn:hover { background:#EF4444 !important; border-color:#EF4444 !important; color:white !important; }
+        .su-content-header { background:linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color:white; padding:1.5rem 2rem; border-radius:16px; box-shadow:0 8px 24px rgba(0,0,0,0.15); border-left:4px solid #2563eb; margin-bottom:1.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; }
+        .su-content-header h1 { margin:0; font-size:1.5rem; font-weight:700; display:flex; align-items:center; gap:0.75rem; }
+        .su-content-header h1 i { color:#93c5fd; }
+        .su-content-header p { margin:0.4rem 0 0 0; font-size:0.875rem; opacity:0.8; }
+
+        /* Modal */
+        .modal { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.55); display:flex; justify-content:center; align-items:center; z-index:10000; backdrop-filter:blur(4px); }
+        .modal.hidden { display:none; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        #viewReportModal { align-items:flex-start !important; overflow-y:auto !important; padding:2rem 1rem; }
+        .modal-content { background:white; border-radius:12px; padding:0; max-width:600px; width:90%; max-height:90vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1); }
+        .modal-header { display:flex; justify-content:space-between; align-items:center; padding:1.5rem; border-bottom:1px solid #e5e7eb; }
+        .modal-header h2 { margin:0; font-size:1.25rem; font-weight:600; color:#111827; }
+        .modal-close { background:none; border:none; font-size:1.5rem; cursor:pointer; color:#6b7280; padding:0.25rem; border-radius:4px; }
+        .modal-close:hover { background:#f3f4f6; color:#374151; }
+
+        /* Logout Modal */
+        @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+        @keyframes slideUp { from{opacity:0;transform:translateY(20px) scale(0.95)} to{opacity:1;transform:translateY(0) scale(1)} }
+
+        /* Hide emergencySystem alert elements */
+        .alert, .alerts-container { display:none !important; }
+
+        /* Page header */
+        .rp-header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            border-radius: 20px; padding: 1.75rem 2rem; margin-bottom: 1.75rem;
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 1rem;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+            position: relative; overflow: hidden;
+        }
+        .rp-header::before { content:''; position:absolute; top:-40px; right:-40px; width:160px; height:160px; background:rgba(37,99,235,0.12); border-radius:50%; }
+        .rp-header::after  { content:''; position:absolute; bottom:-30px; right:80px; width:100px; height:100px; background:rgba(37,99,235,0.07); border-radius:50%; }
+        .rp-header h1 { margin:0; font-size:1.6rem; font-weight:800; color:white; display:flex; align-items:center; gap:0.7rem; letter-spacing:-0.02em; }
+        .rp-header h1 i { color:#93c5fd; }
+        .rp-header p  { margin:0.3rem 0 0; font-size:0.875rem; color:rgba(255,255,255,0.7); }
+        .rp-su-badge  { background:rgba(37,99,235,0.18); border:1px solid rgba(37,99,235,0.4); color:#93c5fd; border-radius:9999px; padding:0.3rem 0.9rem; font-size:0.72rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; display:inline-flex; align-items:center; gap:0.35rem; }
+
+        /* Page header */
+        .rp-header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            border-radius: 20px; padding: 1.75rem 2rem; margin-bottom: 1.75rem;
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 1rem;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+            position: relative; overflow: hidden;
+        }
+        .rp-header::before { content:''; position:absolute; top:-40px; right:-40px; width:160px; height:160px; background:rgba(37,99,235,0.12); border-radius:50%; }
+        .rp-header::after  { content:''; position:absolute; bottom:-30px; right:80px; width:100px; height:100px; background:rgba(37,99,235,0.07); border-radius:50%; }
+        .rp-header h1 { margin:0; font-size:1.6rem; font-weight:800; color:white; display:flex; align-items:center; gap:0.7rem; letter-spacing:-0.02em; }
+        .rp-header h1 i { color:#93c5fd; }
+        .rp-header p  { margin:0.3rem 0 0; font-size:0.875rem; color:rgba(255,255,255,0.7); }
+        .rp-su-badge  { background:rgba(37,99,235,0.18); border:1px solid rgba(37,99,235,0.4); color:#93c5fd; border-radius:9999px; padding:0.3rem 0.9rem; font-size:0.72rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; display:inline-flex; align-items:center; gap:0.35rem; }
+
+        /* ── Modern Reports Page ── */
+        .rp-main { padding: 1.75rem; background: #f1f5f9; min-height: 100vh; }
+
+        /* Filter panel */
+        .rp-panel { background:white; border-radius:16px; box-shadow:0 2px 12px rgba(0,0,0,0.06); border:1px solid rgba(0,0,0,0.04); overflow:hidden; margin-bottom:1.25rem; }
+        .rp-panel-header { padding:1rem 1.5rem; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; }
+        .rp-panel-title { font-size:0.95rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:0.5rem; }
+        .rp-panel-title i { color:#2563eb; }
+        .rp-panel-body { padding:1.25rem 1.5rem; }
+
+        /* Toolbar */
+        .rp-toolbar { display:flex; flex-wrap:wrap; gap:0.75rem; align-items:flex-end; }
+        .rp-filter-group { display:flex; flex-direction:column; gap:0.3rem; }
+        .rp-filter-group label { font-size:0.72rem; font-weight:700; color:#6b7280; text-transform:uppercase; letter-spacing:0.04em; }
+        .rp-select {
+            padding:0.45rem 0.85rem; border-radius:10px; border:1.5px solid #e5e7eb;
+            font-size:0.83rem; color:#374151; background:white; outline:none; cursor:pointer; min-width:140px;
+        }
+        .rp-select:focus { border-color:#2563eb; }
+        .rp-btn { padding:0.45rem 1rem; border-radius:10px; border:none; font-size:0.83rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:0.35rem; transition:filter 0.15s, transform 0.15s; white-space:nowrap; }
+        .rp-btn:hover { filter:brightness(1.08); transform:translateY(-1px); }
+        .rp-btn-green  { background:linear-gradient(135deg,#2563eb,#1d4ed8); color:white; }
+        .rp-btn-blue   { background:linear-gradient(135deg,#3b82f6,#2563eb); color:white; }
+        .rp-btn-gray   { background:#f3f4f6; color:#374151; border:1.5px solid #e5e7eb; }
+        .rp-divider    { width:1px; background:#e5e7eb; height:34px; margin:0 0.25rem; }
+
+        /* Table */
+        .rp-table-wrap { overflow-x:auto; }
+        .rp-table { width:100%; border-collapse:collapse; font-size:0.84rem; }
+        .rp-table thead tr { background:#eff6ff; }
+        .rp-table th { padding:0.85rem 1rem; text-align:left; font-weight:700; color:#1e40af; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.04em; white-space:nowrap; }
+        .rp-table td { padding:0.85rem 1rem; border-bottom:1px solid #f8fafc; color:#374151; vertical-align:middle; }
+        .rp-table tbody tr:hover { background:#eff6ff; }
+        .rp-table tbody tr:last-child td { border-bottom:none; }
+
+        /* Type icon chip */
+        .rp-type-chip { display:inline-flex; align-items:center; gap:0.35rem; padding:0.25rem 0.6rem; border-radius:8px; font-size:0.75rem; font-weight:700; white-space:nowrap; }
+
+        /* Status pill */
+        .rp-status { display:inline-flex; align-items:center; gap:0.3rem; padding:0.22rem 0.65rem; border-radius:9999px; font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; }
+        .rp-s-pending    { background:#fefce8; color:#b45309; }
+        .rp-s-processing { background:#eff6ff; color:#2563eb; }
+        .rp-s-assigned   { background:#f5f3ff; color:#7c3aed; }
+        .rp-s-active     { background:#fef2f2; color:#dc2626; }
+        .rp-s-completed  { background:#eff6ff; color:#1d4ed8; }
+        .rp-s-resolved   { background:#eff6ff; color:#1d4ed8; }
+        .rp-s-closed     { background:#f3f4f6; color:#6b7280; }
+        .rp-s-default    { background:#f3f4f6; color:#6b7280; }
+
+        /* Priority dot */
+        .rp-priority { display:inline-flex; align-items:center; gap:0.35rem; font-size:0.78rem; font-weight:700; }
+
+        /* Action buttons */
+        .rp-act { padding:0.28rem 0.65rem; border:none; border-radius:7px; font-size:0.74rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:0.28rem; transition:filter 0.15s; white-space:nowrap; }
+        .rp-act:hover { filter:brightness(1.1); }
+        .rp-act-view { background:#eff6ff; color:#2563eb; }
+        .rp-act-edit { background:#fefce8; color:#b45309; }
+        .rp-act-map  { background:#eff6ff; color:#1d4ed8; }
+
+        /* Pagination */
+        .rp-pagination { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; padding:1rem 1.5rem; border-top:1px solid #f1f5f9; }
+        .rp-pag-info { font-size:0.8rem; color:#6b7280; }
+        .rp-pag-controls { display:flex; align-items:center; gap:0.5rem; }
+        .rp-pag-btn { padding:0.35rem 0.8rem; border-radius:8px; border:1.5px solid #e5e7eb; background:white; color:#374151; font-size:0.8rem; font-weight:600; cursor:pointer; transition:all 0.15s; display:inline-flex; align-items:center; gap:0.3rem; }
+        .rp-pag-btn:hover:not(:disabled) { border-color:#2563eb; color:#1d4ed8; }
+        .rp-pag-btn:disabled { opacity:0.45; cursor:not-allowed; }
+        .rp-pag-num { display:inline-flex; gap:0.3rem; }
+        .rp-pag-num .page-btn { width:32px; height:32px; border-radius:8px; border:1.5px solid #e5e7eb; background:white; font-size:0.8rem; font-weight:600; color:#374151; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.15s; }
+        .rp-pag-num .page-btn.active { background:#2563eb; border-color:#2563eb; color:white; }
+        .rp-pag-num .page-btn:hover:not(.active) { border-color:#2563eb; color:#1d4ed8; }
+
+        /* Empty / loading */
+        .rp-empty { text-align:center; padding:3rem 1rem; color:#9ca3af; }
+        .rp-empty i { font-size:2.5rem; display:block; margin-bottom:0.75rem; color:#d1d5db; }
+    </style>
+</head>
+<body>
+<div class="dashboard-container">
+    <!-- Sidebar -->
+    <div class="sidebar" style="display:flex;flex-direction:column;">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <img src="images/logolspu.jpg" alt="LSPU Logo"
+                     style="width:50px;height:50px;object-fit:contain;border-radius:50%;border:2px solid rgba(52,211,153,0.6);display:block;">
+                <div class="logo-text">
+                    <h3 style="margin:0;font-size:15px;font-weight:700;color:white;">Super User</h3>
+                    <p style="margin:2px 0 0 0;font-size:11px;color:rgba(255,255,255,0.6);">Emergency Response</p>
+                    <span class="su-role-badge"><i class="bi bi-shield-star-fill"></i> Super User</span>
+                </div>
+            </div>
+        </div>
+        <div class="system-status">
+            <div class="status-indicator">
+                <span class="status-dot online"></span>
+                <span style="font-size:0.8rem;color:rgba(255,255,255,0.75);">System Status: Online</span>
+            </div>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="super-user.html" class="nav-item"><i class="bi bi-house"></i> Dashboard</a>
+            <a href="super-user-reports.html" class="nav-item active"><i class="bi bi-clipboard-data"></i> Emergency Reports</a>
+            <a href="super-user-early-warning.html" class="nav-item"><i class="bi bi-shield-exclamation"></i> Early Warning</a>
+            <a href="super-user-map.html" class="nav-item"><i class="bi bi-map"></i> Map View</a>
+            <a href="super-user-announcements.html" class="nav-item"><i class="bi bi-megaphone-fill"></i> Announcements</a>
+            <a href="readiness-safety-notice.html" class="nav-item"><i class="bi bi-shield-check"></i> Readiness & Safety</a>
+            <a href="super-user-sos-alerts.html" class="nav-item"><i class="bi bi-exclamation-octagon-fill"></i> SOS Alerts</a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info-card">
+                <div class="user-avatar">S</div>
+                <div class="user-details">
+                    <h4 id="suUserName" style="margin:0;font-size:0.875rem;font-weight:600;color:white;">Super User</h4>
+                    <p style="margin:0;font-size:0.75rem;color:rgba(255,255,255,0.55);">LSPU Command</p>
+                </div>
+            </div>
+            <button class="su-logout-btn" onclick="showLogoutConfirm()">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content rp-main">
+
+        <!-- Page Header -->
+        <div class="su-page-header">
+            <div>
+                <h1><i class="bi bi-clipboard-data-fill"></i> Emergency Reports</h1>
+                <p>Manage and monitor all emergency reports across the system</p>
+            </div>
+            <div class="su-header-right">
+                <button type="button" id="su-take-tour-btn" class="su-tour-btn" title="Take a guided tour"><i class="bi bi-question-circle-fill"></i> Take a tour</button>
+                <span class="su-badge"><i class="bi bi-shield-star-fill"></i> Super User</span>
+                <div class="su-header-time">
+                    <div class="time-label">Logged in as</div>
+                    <div class="time-value" id="userEmail">Super User</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter + Table Panel -->
+        <div class="rp-panel">
+            <div class="rp-panel-header">
+                <div class="rp-panel-title">
+                    <i class="bi bi-funnel-fill"></i> Filter Reports
+                </div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                    <button onclick="forceRefreshReports()" class="rp-btn rp-btn-green">
+                        <i class="bi bi-arrow-clockwise"></i> Refresh
+                    </button>
+                    <button onclick="syncAllCompletedStatuses()" class="rp-btn rp-btn-blue">
+                        <i class="bi bi-arrow-repeat"></i> Sync All
+                    </button>
+                    <button onclick="exportReports()" class="rp-btn rp-btn-gray">
+                        <i class="bi bi-download"></i> Export CSV
+                    </button>
+                </div>
+            </div>
+
+            <div class="rp-panel-body" style="padding-bottom:0.75rem;">
+                <div class="rp-toolbar">
+                    <div class="rp-filter-group">
+                        <label for="statusFilter">Status</label>
+                        <select id="statusFilter" class="rp-select" onchange="filterReports()">
+                            <option value="all">All Status</option>
+                            <option value="pending">Pending</option>
+                            <option value="processing">Processing</option>
+                            <option value="assigned">Assigned</option>
+                            <option value="classified">Classified</option>
+                            <option value="completed">Completed</option>
+                            <option value="resolved">Resolved</option>
+                            <option value="closed">Closed</option>
+                        </select>
+                    </div>
+                    <div class="rp-filter-group">
+                        <label for="typeFilter">Type</label>
+                        <select id="typeFilter" class="rp-select" onchange="filterReports()">
+                            <option value="all">All Types</option>
+                            <option value="fire">🔥 Fire</option>
+                            <option value="flood">🌊 Flood</option>
+                            <option value="accident">🚗 Accident</option>
+                            <option value="medical">🏥 Medical</option>
+                            <option value="earthquake">🌍 Earthquake</option>
+                            <option value="storm">⛈️ Storm</option>
+                            <option value="false_alarm">🚫 False Alarm</option>
+                            <option value="other">⚠️ Other</option>
+                        </select>
+                    </div>
+                    <div class="rp-filter-group">
+                        <label for="priorityFilter">Priority</label>
+                        <select id="priorityFilter" class="rp-select" onchange="filterReports()">
+                            <option value="all">All Priorities</option>
+                            <option value="1">🔴 Critical</option>
+                            <option value="2">🟠 High</option>
+                            <option value="3">🟡 Medium</option>
+                            <option value="4">🟢 Low</option>
+                        </select>
+                    </div>
+                    <div class="rp-filter-group">
+                        <label for="needsBackupFilter">Needs backup</label>
+                        <select id="needsBackupFilter" class="rp-select" onchange="filterReports()">
+                            <option value="all">All</option>
+                            <option value="yes">🆘 Needs backup</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reports Table -->
+            <div class="rp-table-wrap">
+                <table class="rp-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Type</th>
+                            <th>Reporter</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Responder</th>
+                            <th>Priority</th>
+                            <th>Backup status</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportsTableBody">
+                        <tr>
+                            <td colspan="10">
+                                <div class="rp-empty">
+                                    <i class="bi bi-hourglass-split"></i>
+                                    Loading reports…
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="rp-pagination">
+                <div class="rp-pag-info">
+                    Showing <strong><span id="showingFrom">0</span></strong> –
+                    <strong><span id="showingTo">0</span></strong> of
+                    <strong><span id="totalReports">0</span></strong> reports
+                </div>
+                <div class="rp-pag-controls">
+                    <button class="rp-pag-btn" onclick="previousPage()" id="prevBtn" disabled>
+                        <i class="bi bi-chevron-left"></i> Prev
+                    </button>
+                    <div class="rp-pag-num" id="pageNumbers"></div>
+                    <button class="rp-pag-btn" onclick="nextPage()" id="nextBtn" disabled>
+                        Next <i class="bi bi-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- end .main-content -->
+</div><!-- end .dashboard-container -->
+
+<!-- View Report Modal -->
+<div id="viewReportModal" class="modal hidden" style="display:none;position:fixed;inset:0;z-index:1000;align-items:flex-start;justify-content:center;background:rgba(0,0,0,0.5);overflow-y:auto;padding:2rem 1rem;">
+    <div style="background:white;border-radius:12px;width:100%;max-width:1100px;box-shadow:0 20px 60px rgba(0,0,0,0.3);overflow:hidden;margin:auto;">
+        <div style="background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 100%);color:white;padding:1.25rem 1.5rem;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+                <h2 id="vrTitle" style="margin:0;font-size:1.2rem;font-weight:700;">Report Details</h2>
+                <p style="margin:0.25rem 0 0;font-size:0.8rem;opacity:0.85;">Emergency Report — Super User View</p>
+            </div>
+            <button onclick="closeViewModal()" style="background:rgba(255,255,255,0.2);border:none;color:white;width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.2rem;display:flex;align-items:center;justify-content:center;transition:background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.3)'" onmouseout="this.style.background='rgba(255,255,255,0.2)'">&times;</button>
+        </div>
+        <div id="vrBody" style="padding:1.5rem;"></div>
+    </div>
+</div>
+
+<!-- Edit Report Modal -->
+<div id="editReportModal" style="display:none;position:fixed;inset:0;z-index:1050;background:rgba(0,0,0,0.55);align-items:flex-start;justify-content:center;overflow-y:auto;padding:2rem 1rem;">
+    <div style="background:white;border-radius:12px;width:100%;max-width:860px;box-shadow:0 20px 60px rgba(0,0,0,0.3);overflow:hidden;margin:auto;">
+        <div style="background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 100%);color:white;padding:1.25rem 1.5rem;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+                <h2 id="erTitle" style="margin:0;font-size:1.2rem;font-weight:700;"><i class="bi bi-pencil-square"></i> Edit Emergency Report</h2>
+                <p style="margin:0.25rem 0 0;font-size:0.8rem;opacity:0.85;">Update and manage emergency report information</p>
+            </div>
+            <button onclick="closeEditModal()" style="background:rgba(255,255,255,0.2);border:none;color:white;width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.2rem;display:flex;align-items:center;justify-content:center;" onmouseover="this.style.background='rgba(255,255,255,0.3)'" onmouseout="this.style.background='rgba(255,255,255,0.2)'">&times;</button>
+        </div>
+        <form id="erForm" style="padding:1.5rem;" onsubmit="event.preventDefault(); saveEditReport();">
+            <!-- Emergency Information -->
+            <div style="background:#f9fafb;border-radius:8px;padding:1.25rem;margin-bottom:1.25rem;border:1px solid #e5e7eb;">
+                <h3 style="margin:0 0 1rem;font-size:0.95rem;font-weight:700;color:#1e40af;display:flex;align-items:center;gap:0.5rem;"><i class="bi bi-exclamation-triangle"></i> Emergency Information</h3>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:600;color:#374151;margin-bottom:0.35rem;">Emergency Type</label>
+                        <select id="er_type" style="width:100%;padding:0.6rem 0.75rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.875rem;color:#1f2937;background:white;">
+                            <option value="fire">🔥 Fire Emergency</option>
+                            <option value="flood">🌊 Flood Emergency</option>
+                            <option value="accident">🚗 Traffic Accident</option>
+                            <option value="medical">🏥 Medical Emergency</option>
+                            <option value="earthquake">🌍 Earthquake</option>
+                            <option value="storm">⛈️ Storm</option>
+                            <option value="false_alarm">🚫 False Alarm</option>
+                            <option value="other">⚠️ Other Emergency</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:600;color:#374151;margin-bottom:0.35rem;">Status</label>
+                        <select id="er_status" style="width:100%;padding:0.6rem 0.75rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.875rem;color:#1f2937;background:white;">
+                            <option value="pending">⏳ Pending</option>
+                            <option value="processing">🔄 Processing</option>
+                            <option value="classified">📋 Classified</option>
+                            <option value="assigned">👷 Assigned</option>
+                            <option value="in-progress">🚀 In Progress</option>
+                            <option value="completed">✅ Completed</option>
+                            <option value="cancelled">❌ Cancelled</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:600;color:#374151;margin-bottom:0.35rem;">Priority Level</label>
+                        <select id="er_priority" style="width:100%;padding:0.6rem 0.75rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.875rem;color:#1f2937;background:white;">
+                            <option value="1">🔴 Critical (1)</option>
+                            <option value="2">🟠 High (2)</option>
+                            <option value="3">🟡 Medium (3)</option>
+                            <option value="4">🟢 Low (4)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:600;color:#374151;margin-bottom:0.35rem;">Severity</label>
+                        <select id="er_severity" style="width:100%;padding:0.6rem 0.75rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.875rem;color:#1f2937;background:white;">
+                            <option value="LOW">🟢 Low</option>
+                            <option value="MEDIUM">🟡 Medium</option>
+                            <option value="HIGH">🟠 High</option>
+                            <option value="CRITICAL">🔴 Critical</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <!-- Reporter Information -->
+            <div style="background:#f9fafb;border-radius:8px;padding:1.25rem;margin-bottom:1.25rem;border:1px solid #e5e7eb;">
+                <h3 style="margin:0 0 1rem;font-size:0.95rem;font-weight:700;color:#1e40af;display:flex;align-items:center;gap:0.5rem;"><i class="bi bi-person"></i> Reporter Information</h3>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:600;color:#374151;margin-bottom:0.35rem;">Reporter Name</label>
+                        <input type="text" id="er_reporter_name" placeholder="Enter reporter's full name" style="width:100%;padding:0.6rem 0.75rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.875rem;box-sizing:border-box;">
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:600;color:#374151;margin-bottom:0.35rem;">Reporter UID</label>
+                        <input type="text" id="er_reporter_uid" placeholder="Reporter unique identifier" style="width:100%;padding:0.6rem 0.75rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.875rem;box-sizing:border-box;">
+                    </div>
+                </div>
+            </div>
+            <!-- Location & Description -->
+            <div style="background:#f9fafb;border-radius:8px;padding:1.25rem;margin-bottom:1.25rem;border:1px solid #e5e7eb;">
+                <h3 style="margin:0 0 1rem;font-size:0.95rem;font-weight:700;color:#1e40af;display:flex;align-items:center;gap:0.5rem;"><i class="bi bi-geo-alt"></i> Location & Description</h3>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:600;color:#374151;margin-bottom:0.35rem;">Location Address</label>
+                        <input type="text" id="er_location" placeholder="Enter exact location address" style="width:100%;padding:0.6rem 0.75rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.875rem;box-sizing:border-box;">
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:600;color:#374151;margin-bottom:0.35rem;">Emergency Description</label>
+                        <textarea id="er_message" rows="3" placeholder="Provide detailed description..." style="width:100%;padding:0.6rem 0.75rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.875rem;resize:vertical;box-sizing:border-box;"></textarea>
+                    </div>
+                </div>
+            </div>
+            <!-- Response & Additional Info -->
+            <div style="background:#f9fafb;border-radius:8px;padding:1.25rem;margin-bottom:1.25rem;border:1px solid #e5e7eb;">
+                <h3 style="margin:0 0 1rem;font-size:0.95rem;font-weight:700;color:#1e40af;display:flex;align-items:center;gap:0.5rem;"><i class="bi bi-clock"></i> Response & Additional Information</h3>
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;">
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:600;color:#374151;margin-bottom:0.35rem;">Expected Response Time</label>
+                        <select id="er_response_time" style="width:100%;padding:0.6rem 0.75rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.875rem;color:#1f2937;background:white;">
+                            <option value="15 minutes">⚡ 15 minutes (Critical)</option>
+                            <option value="30 minutes">🚨 30 minutes (High)</option>
+                            <option value="60 minutes">⏰ 60 minutes (Standard)</option>
+                            <option value="2 hours">🕐 2 hours (Low)</option>
+                            <option value="4 hours">🕑 4 hours (Non-urgent)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:600;color:#374151;margin-bottom:0.35rem;">AI Analysis Notes</label>
+                        <textarea id="er_ai_analysis" rows="2" placeholder="AI analysis or insights..." style="width:100%;padding:0.6rem 0.75rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.875rem;resize:vertical;box-sizing:border-box;"></textarea>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:0.8rem;font-weight:600;color:#374151;margin-bottom:0.35rem;">Recommendations</label>
+                        <textarea id="er_recommendations" rows="2" placeholder="One per line..." style="width:100%;padding:0.6rem 0.75rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.875rem;resize:vertical;box-sizing:border-box;"></textarea>
+                    </div>
+                </div>
+            </div>
+            <!-- Actions -->
+            <div style="display:flex;gap:1rem;justify-content:flex-end;padding-top:0.5rem;">
+                <button type="button" onclick="closeEditModal()" class="btn btn-secondary btn-sm"><i class="bi bi-x-lg"></i> Cancel</button>
+                <button type="submit" id="erSaveBtn" class="btn btn-success btn-sm"><i class="bi bi-check-lg"></i> Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Assign Responder Modal (from View Report) -->
+<div id="assignResponderModal" style="display:none;position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;">
+    <div style="background:white;border-radius:12px;width:90%;max-width:480px;box-shadow:0 20px 60px rgba(0,0,0,0.3);overflow:hidden;">
+        <div id="assignResponderModalHeader" style="background:linear-gradient(135deg,#1d4ed8,#2563eb);color:white;padding:1.25rem 1.5rem;display:flex;justify-content:space-between;align-items:center;">
+            <h3 style="margin:0;font-size:1.05rem;font-weight:700;"><i class="bi bi-person-plus"></i> Assign Responder(s)</h3>
+            <button onclick="closeAssignResponderModalVR()" style="background:rgba(255,255,255,0.2);border:none;color:white;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;">&times;</button>
+        </div>
+        <div style="padding:1.25rem;">
+            <label style="font-weight:600;font-size:0.875rem;color:#374151;display:block;margin-bottom:0.5rem;">Select Responders (Multiple Selection)</label>
+            <div id="vrResponderList" style="max-height:280px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:0.5rem;">
+                <div style="padding:1rem;text-align:center;color:#6b7280;">Loading responders...</div>
+            </div>
+            <p id="assignResponderModalHint" style="margin-top:0.5rem;font-size:0.75rem;color:#6b7280;">Select one or more responders to assign to this report.</p>
+        </div>
+        <div style="padding:1rem 1.25rem;border-top:1px solid #e5e7eb;display:flex;gap:0.75rem;justify-content:flex-end;">
+            <button onclick="closeAssignResponderModalVR()" class="btn btn-secondary btn-sm">Cancel</button>
+            <button id="assignResponderConfirmBtn" onclick="confirmAssignResponderVR()" class="btn btn-success btn-sm"><i class="bi bi-person-plus"></i> Assign Responders</button>
+        </div>
+    </div>
+</div>
+
+<!-- Classification Correction Modal (Super User styled) -->
+<div id="correction-modal" style="display:none;position:fixed;inset:0;z-index:1050;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);align-items:flex-start;justify-content:center;overflow-y:auto;padding:2rem 1rem;">
+    <div style="background:white;border-radius:16px;width:100%;max-width:620px;box-shadow:0 24px 60px rgba(0,0,0,0.3);overflow:hidden;margin:auto;">
+
+        <!-- Modal Header -->
+        <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);color:white;padding:1.35rem 1.75rem;display:flex;justify-content:space-between;align-items:center;border-left:4px solid #2563eb;">
+            <div>
+                <h2 style="margin:0;font-size:1.15rem;font-weight:800;display:flex;align-items:center;gap:0.6rem;"><i class="bi bi-pencil-square" style="color:#93c5fd;"></i> Correct Classification</h2>
+                <p style="margin:0.25rem 0 0;font-size:0.8rem;opacity:0.75;">Super User — AI Classification Override</p>
+            </div>
+            <button onclick="closeCorrectionModal()" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);color:white;width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:1.15rem;display:flex;align-items:center;justify-content:center;transition:background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.22)'" onmouseout="this.style.background='rgba(255,255,255,0.12)'">&times;</button>
+        </div>
+
+        <form onsubmit="event.preventDefault(); submitCorrection();" style="padding:1.5rem;display:flex;flex-direction:column;gap:1.1rem;">
+
+            <!-- Current Classification -->
+            <div style="background:#eff6ff;border:1px solid #bbf7d0;border-radius:10px;padding:1rem 1.25rem;">
+                <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#1e40af;margin-bottom:0.6rem;display:flex;align-items:center;gap:0.4rem;">
+                    <i class="bi bi-robot"></i> Current AI Classification
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+                    <div style="display:flex;align-items:center;gap:0.5rem;">
+                        <span style="font-size:0.75rem;color:#6b7280;font-weight:600;">Type:</span>
+                        <span id="current-type" style="font-weight:800;font-size:0.9rem;color:#1e3a8a;background:#d1fae5;padding:0.2rem 0.65rem;border-radius:9999px;">-</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:0.5rem;">
+                        <span style="font-size:0.75rem;color:#6b7280;font-weight:600;">Confidence:</span>
+                        <span id="current-confidence" style="font-weight:700;font-size:0.875rem;color:#1d4ed8;">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Analysis -->
+            <div>
+                <label style="display:block;font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#374151;margin-bottom:0.45rem;"><i class="bi bi-cpu" style="color:#2563eb;"></i> AI Analysis</label>
+                <div id="ai-analysis-info" style="padding:0.85rem 1rem;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:0.85rem;color:#6b7280;line-height:1.5;">Loading…</div>
+            </div>
+
+            <!-- Correct Emergency Type -->
+            <div>
+                <label for="corrected-type" style="display:block;font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#374151;margin-bottom:0.45rem;">
+                    <i class="bi bi-exclamation-triangle-fill" style="color:#2563eb;"></i> Correct Emergency Type <span style="color:#ef4444;">*</span>
+                </label>
+                <select id="corrected-type" required style="width:100%;padding:0.65rem 0.85rem;border:1.5px solid #d1d5db;border-radius:10px;font-size:0.875rem;color:#1f2937;background:white;outline:none;cursor:pointer;" onfocus="this.style.borderColor='#2563eb'" onblur="this.style.borderColor='#d1d5db'">
+                    <option value="">Select correct type…</option>
+                    <option value="flood">🌊 Flood</option>
+                    <option value="accident">🚗 Accident</option>
+                    <option value="fire">🔥 Fire</option>
+                    <option value="medical">🏥 Medical</option>
+                    <option value="earthquake">🌍 Earthquake</option>
+                    <option value="storm">⛈️ Storm</option>
+                    <option value="false_alarm">🚫 False Alarm</option>
+                    <option value="other">⚠️ Other</option>
+                </select>
+            </div>
+
+            <!-- Issue Categories -->
+            <div>
+                <label style="display:block;font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#374151;margin-bottom:0.55rem;">
+                    <i class="bi bi-list-check" style="color:#2563eb;"></i> Issue Categories <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#9ca3af;">(Optional)</span>
+                </label>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem 1rem;">
+                    <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.84rem;color:#374151;cursor:pointer;padding:0.35rem 0;">
+                        <input type="checkbox" name="issue-category" value="wrong-context" style="accent-color:#2563eb;width:15px;height:15px;cursor:pointer;"> Wrong context detected
+                    </label>
+                    <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.84rem;color:#374151;cursor:pointer;padding:0.35rem 0;">
+                        <input type="checkbox" name="issue-category" value="missing-keywords" style="accent-color:#2563eb;width:15px;height:15px;cursor:pointer;"> Missing keywords / visual indicators
+                    </label>
+                    <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.84rem;color:#374151;cursor:pointer;padding:0.35rem 0;">
+                        <input type="checkbox" name="issue-category" value="visual-misclassification" style="accent-color:#2563eb;width:15px;height:15px;cursor:pointer;"> Visual misclassification
+                    </label>
+                    <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.84rem;color:#374151;cursor:pointer;padding:0.35rem 0;">
+                        <input type="checkbox" name="issue-category" value="confusing-similarity" style="accent-color:#2563eb;width:15px;height:15px;cursor:pointer;"> Confusing similarity to another type
+                    </label>
+                    <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.84rem;color:#374151;cursor:pointer;padding:0.35rem 0;">
+                        <input type="checkbox" name="issue-category" value="low-confidence" style="accent-color:#2563eb;width:15px;height:15px;cursor:pointer;"> Low confidence classification error
+                    </label>
+                </div>
+            </div>
+
+            <!-- Corrected Description -->
+            <div>
+                <label for="corrected-description" style="display:block;font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#374151;margin-bottom:0.45rem;">
+                    <i class="bi bi-card-text" style="color:#2563eb;"></i> Corrected Description <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#9ca3af;">(Optional)</span>
+                </label>
+                <input type="text" id="corrected-description" placeholder="e.g., Fallen Tree, Fallen Branch, Pathway Blocked" style="width:100%;padding:0.65rem 0.85rem;border:1.5px solid #d1d5db;border-radius:10px;font-size:0.875rem;box-sizing:border-box;outline:none;" onfocus="this.style.borderColor='#2563eb'" onblur="this.style.borderColor='#d1d5db'" />
+            </div>
+
+            <!-- Detailed Correction Reason -->
+            <div>
+                <label for="correction-reason" style="display:block;font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#374151;margin-bottom:0.45rem;">
+                    <i class="bi bi-chat-text-fill" style="color:#2563eb;"></i> Detailed Correction Reason <span style="color:#ef4444;">*</span>
+                    <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#9ca3af;"> (Min. 20 characters)</span>
+                </label>
+                <textarea id="correction-reason" rows="4" required minlength="20" placeholder="Explain why the AI classification is incorrect and what the correct classification should be…" style="width:100%;padding:0.65rem 0.85rem;border:1.5px solid #d1d5db;border-radius:10px;font-size:0.875rem;font-family:inherit;resize:vertical;box-sizing:border-box;outline:none;" onfocus="this.style.borderColor='#2563eb'" onblur="this.style.borderColor='#d1d5db'"></textarea>
+            </div>
+
+            <!-- Action Buttons -->
+            <div style="display:flex;gap:0.75rem;justify-content:flex-end;padding-top:0.25rem;border-top:1px solid #f1f5f9;margin-top:0.25rem;">
+                <button type="button" onclick="closeCorrectionModal()" style="padding:0.65rem 1.35rem;background:#f3f4f6;color:#374151;border:1.5px solid #e5e7eb;border-radius:10px;font-size:0.875rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:0.4rem;transition:all 0.15s;" onmouseover="this.style.background='#e5e7eb'" onmouseout="this.style.background='#f3f4f6'">
+                    <i class="bi bi-x-lg"></i> Cancel
+                </button>
+                <button type="submit" style="padding:0.65rem 1.5rem;background:linear-gradient(135deg,#1d4ed8,#2563eb);color:white;border:none;border-radius:10px;font-size:0.875rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:0.4rem;box-shadow:0 2px 8px rgba(37,99,235,0.35);transition:filter 0.15s;" onmouseover="this.style.filter='brightness(1.08)'" onmouseout="this.style.filter='none'">
+                    <i class="bi bi-check2-circle"></i> Submit Correction
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Logout Confirmation Modal -->
+<div id="logoutModal" class="logout-modal hidden">
+    <div class="logout-modal-overlay" onclick="closeLogoutModal()"></div>
+    <div class="logout-modal-content">
+        <div class="logout-modal-icon"><i class="bi bi-box-arrow-right"></i></div>
+        <h3 class="logout-modal-title">Confirm Logout</h3>
+        <p class="logout-modal-message">Are you sure you want to log out of the system?</p>
+        <div class="logout-modal-buttons">
+            <button class="logout-modal-btn cancel" onclick="closeLogoutModal()"><i class="bi bi-x-circle"></i> Cancel</button>
+            <button class="logout-modal-btn confirm" onclick="confirmLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+        </div>
+    </div>
+</div>
+
+<script>
+window.SU_TOUR_STEPS = [
+    { sel: '.su-page-header', title: 'Emergency Reports', desc: 'View and manage all emergency reports. Filter by status, type, and priority. Use Refresh to reload and Export to download CSV.' },
+    { sel: '.rp-panel', title: 'Filter & table', desc: 'Filter reports by status, type, and priority. Use Refresh, Sync All, and Export CSV. The table shows ID, type, reporter, location, status, priority, and actions (View, Edit, Map).' },
+    { sel: '.rp-table-wrap', title: 'Reports list', desc: 'All emergency reports appear here. Click View to see details, Edit to update, or Map to open the location on the map.' },
+    { sel: '.rp-pagination', title: 'Pagination', desc: 'Navigate through pages of reports. Use Prev/Next or click a page number.' },
+    { sel: '.sidebar-nav', title: 'Navigation', desc: 'Jump to Dashboard, Early Warning, Map View, Announcements, Readiness & Safety, or SOS Alerts.' }
+];
+</script>
+<script src="js/su-tour.js"></script>
+<script>
+    function escapeHtml(text) {
+        const map = { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;' };
+        return String(text || '').replace(/[&<>"']/g, m => map[m]);
+    }
+
+    function showToast(message, type = 'info') {
+        document.querySelectorAll('.toast-notification').forEach(t => t.remove());
+        const icons = { success:'<i class="bi bi-check-circle-fill"></i>', error:'<i class="bi bi-x-circle-fill"></i>', info:'<i class="bi bi-info-circle-fill"></i>', warning:'<i class="bi bi-exclamation-triangle-fill"></i>' };
+        const colors = { success:'linear-gradient(135deg,#2563eb,#1d4ed8)', error:'linear-gradient(135deg,#ef4444,#dc2626)', info:'linear-gradient(135deg,#3b82f6,#2563eb)', warning:'linear-gradient(135deg,#f59e0b,#d97706)' };
+        const toast = document.createElement('div');
+        toast.className = 'toast-notification';
+        toast.style.cssText = `position:fixed;top:20px;right:20px;min-width:280px;max-width:450px;padding:1rem 1.25rem;border-radius:10px;box-shadow:0 10px 25px rgba(0,0,0,0.25);z-index:99999;display:flex;align-items:center;gap:0.75rem;background:${colors[type]||colors.info};color:white;font-weight:500;font-size:0.9rem;animation:slideInRight 0.3s ease;`;
+        toast.innerHTML = `<span style="font-size:1.25rem;">${icons[type]||icons.info}</span><span style="flex:1;">${message}</span><button onclick="this.parentElement.remove()" style="background:none;border:none;color:white;cursor:pointer;font-size:1.1rem;padding:0;opacity:0.8;">&times;</button>`;
+        document.body.appendChild(toast);
+        setTimeout(() => { if (toast.parentElement) { toast.style.opacity='0'; toast.style.transform='translateX(100%)'; toast.style.transition='all 0.3s'; setTimeout(()=>toast.remove(),300); } }, 3000);
+    }
+
+    let currentPage = 1;
+    const reportsPerPage = 10;
+    let allReports = [];
+    let filteredReports = [];
+    let currentReportForCorrection = null;
+    let currentReportId = null;
+    let currentReportData = null;
+    let availableResponders = [];
+    let isEditMode = false;
+
+    // ── Init ──────────────────────────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', async function () {
+        try {
+            const existingAlerts = document.querySelectorAll('.alert');
+            existingAlerts.forEach(a => a.remove());
+
+            await window.emergencySystem.initialize();
+
+            if (window.emergencySystem) {
+                window.emergencySystem.showAlert = function () {};
+                window.emergencySystem.showSuccess = function () {};
+                window.emergencySystem.showError = function () {};
+                window.emergencySystem.showInfo = function () {};
+            }
+
+            const userRole = window.emergencySystem.user?.user_metadata?.role;
+            if (!window.emergencySystem.user || userRole !== 'super_user') {
+                if (userRole === 'admin') {
+                    window.location.href = 'admin.html';
+                } else {
+                    window.location.href = 'login.html';
+                }
+                return;
+            }
+
+            const email = window.emergencySystem.user?.email || '';
+            if (email) document.getElementById('userEmail').textContent = email;
+
+            const displayName = window.emergencySystem.user?.user_metadata?.full_name
+                || (email ? email.split('@')[0] : 'Super User');
+            const nameEl = document.getElementById('suUserName');
+            if (nameEl) nameEl.textContent = displayName;
+
+            await loadReports();
+            await setupRealTimeUpdates();
+
+            console.log('✅ Super User reports page initialized');
+        } catch (error) {
+            console.error('❌ Error initializing super user reports page:', error);
+        }
+    });
+
+    // ── Real-time ─────────────────────────────────────────────────────────────
+    async function setupRealTimeUpdates() {
+        try {
+            window.emergencySystem.supabase
+                .channel('su-reports-page-updates')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, () => loadReports())
+                .subscribe();
+
+            window.emergencySystem.supabase
+                .channel('su-reports-assignments-updates')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'assignment' }, () => loadReports())
+                .subscribe();
+
+            setInterval(() => loadReports(), 30000);
+        } catch (error) {
+            console.error('❌ Failed to setup real-time updates:', error);
+        }
+    }
+
+    // Resolve location text from report (object or JSON string)
+    function getLocationText(report) {
+        if (!report || !report.location) return 'Location not specified';
+        const loc = report.location;
+        if (typeof loc === 'string') {
+            try {
+                const l = JSON.parse(loc);
+                return l.address || l.formatted_address || 'Location detected';
+            } catch (_) { return loc; }
+        }
+        return loc.address || loc.formatted_address || 'Location detected';
+    }
+
+    // Resolve latitude, longitude for CSV export (e.g. "14.123456, 121.654321")
+    function getLocationLatLong(report) {
+        if (!report || !report.location) return '';
+        const loc = report.location;
+        let lat = null, lng = null;
+        if (typeof loc === 'string') {
+            try {
+                const l = JSON.parse(loc);
+                lat = l.latitude ?? l.lat;
+                lng = l.longitude ?? l.lng ?? l.lon;
+            } catch (_) {}
+        } else {
+            lat = loc.latitude ?? loc.lat;
+            lng = loc.longitude ?? loc.lng ?? loc.lon;
+        }
+        if (lat != null && lng != null) return `${lat}, ${lng}`;
+        return getLocationText(report);
+    }
+
+    // ── Load Reports ──────────────────────────────────────────────────────────
+    async function loadReports() {
+        try {
+            showLoadingIndicator();
+            const reports = await window.emergencySystem.getReports();
+            let list = reports || [];
+            // Enrich with reporter name and phone from get-users
+            try {
+                const { data } = await window.emergencySystem.supabase.functions.invoke('get-users', { body: {} });
+                if (data?.users && list.length) {
+                    list = list.map(report => {
+                        const r = { ...report };
+                        if (report.reporter_uid) {
+                            const u = data.users.find(x => (x.user_id || x.id) === report.reporter_uid);
+                            if (u) {
+                                r.reporter_full_name = u.name || u.full_name || report.reporter_name;
+                                r.reporter_phone = u.phone || u.contactNumber || '';
+                                r.reporter_student_number = u.student_number || u.studentNumber || '';
+                            }
+                        }
+                        return r;
+                    });
+                }
+            } catch (_) {}
+            // Enrich with needs_backup from assignments (so super user can see who needs backup)
+            const reportIds = (list || []).map(r => r.id).filter(Boolean);
+            if (reportIds.length > 0) {
+                try {
+                    const { data: backupAssignments } = await window.emergencySystem.supabase
+                        .from('assignment')
+                        .select('report_id')
+                        .eq('needs_backup', true)
+                        .in('report_id', reportIds);
+                    const reportIdsNeedingBackup = new Set((backupAssignments || []).map(a => a.report_id).filter(Boolean));
+                    list = list.map(r => ({ ...r, needs_backup: reportIdsNeedingBackup.has(r.id) }));
+                } catch (_) {}
+            }
+            // Enrich with needs_backup from assignments (so super user can see who needs backup)
+            if (list.length) {
+                const reportIds = list.map(r => r.id);
+                const { data: needsBackupAssignments } = await window.emergencySystem.supabase
+                    .from('assignment')
+                    .select('report_id')
+                    .eq('needs_backup', true)
+                    .in('report_id', reportIds);
+                const reportIdsNeedingBackup = new Set((needsBackupAssignments || []).map(a => a.report_id));
+                list = list.map(r => ({ ...r, needs_backup: reportIdsNeedingBackup.has(r.id) }));
+            }
+            // Enrich with assignments that need backup (so super user can see who needs backup)
+            try {
+                const reportIds = (list || []).map(r => r.id).filter(Boolean);
+                if (reportIds.length > 0) {
+                    const { data: needBackupAssignments } = await window.emergencySystem.supabase
+                        .from('assignment')
+                        .select('report_id')
+                        .eq('needs_backup', true)
+                        .in('report_id', reportIds);
+                    const needBackupReportIds = new Set((needBackupAssignments || []).map(a => a.report_id));
+                    list.forEach(r => { r.needs_backup = needBackupReportIds.has(r.id); });
+                }
+            } catch (_) {}
+            // Enrich with responder names and backup status (for table Responder + Backup status columns)
+            try {
+                const reportIds = (list || []).map(r => r.id).filter(Boolean);
+                if (reportIds.length > 0) {
+                    const { data: allAssignments } = await window.emergencySystem.supabase
+                        .from('assignment')
+                        .select('report_id, responder_id, status, role')
+                        .in('report_id', reportIds)
+                        .in('status', ['assigned', 'accepted', 'enroute', 'on_scene', 'resolved']);
+                    const responders = await window.emergencySystem.getResponders() || [];
+                    const byReport = {};
+                    (allAssignments || []).forEach(a => {
+                        if (!byReport[a.report_id]) byReport[a.report_id] = { names: [], backupAssigned: false, backupResolved: false };
+                        const name = (responders.find(r => r.id === a.responder_id) || {}).name || `Responder ${(a.responder_id || '').substring(0, 8)}`;
+                        if (!byReport[a.report_id].names.includes(name)) byReport[a.report_id].names.push(name);
+                        if (a.role === 'backup') {
+                            byReport[a.report_id].backupAssigned = true;
+                            if (a.status === 'resolved') byReport[a.report_id].backupResolved = true;
+                        }
+                    });
+                    list.forEach(r => {
+                        const info = byReport[r.id];
+                        r.responder_names = info ? info.names.join(', ') : '';
+                        if (r.needs_backup && info) {
+                            r.backup_status = info.backupResolved ? 'Success' : info.backupAssigned ? 'Assigned' : 'Needs backup';
+                        } else if (info && (info.backupAssigned || info.backupResolved)) {
+                            r.backup_status = info.backupResolved ? 'Success' : 'Assigned';
+                        } else {
+                            r.backup_status = '—';
+                        }
+                    });
+                }
+            } catch (_) {}
+            // Enrich with responder notes for CSV export
+            try {
+                const reportIds = (list || []).map(r => r.id).filter(Boolean);
+                if (reportIds.length > 0) {
+                    const { data: notesRows } = await window.emergencySystem.supabase
+                        .from('assignment')
+                        .select('report_id, notes')
+                        .in('report_id', reportIds)
+                        .not('notes', 'is', null);
+                    const notesByReport = {};
+                    (notesRows || []).forEach(row => {
+                        const n = (row.notes || '').trim();
+                        if (!n) return;
+                        if (!notesByReport[row.report_id]) notesByReport[row.report_id] = [];
+                        notesByReport[row.report_id].push(n);
+                    });
+                    list.forEach(r => {
+                        r.responder_notes = (notesByReport[r.id] || []).join(' | ');
+                    });
+                }
+            } catch (_) {}
+            allReports = list;
+            filteredReports = [...list];
+            displayReports();
+            updatePagination();
+            hideLoadingIndicator();
+        } catch (error) {
+            console.error('Error loading reports:', error);
+            hideLoadingIndicator();
+        }
+    }
+
+    async function forceRefreshReports() {
+        allReports = [];
+        filteredReports = [];
+        currentPage = 1;
+        await loadReports();
+    }
+
+    // ── Sync completed statuses ───────────────────────────────────────────────
+    async function syncAllCompletedStatuses() {
+        try {
+            const { data: completedAssignments, error: assignmentsError } = await window.emergencySystem.supabase
+                .from('assignment').select('id,report_id,status,completed_at').eq('status', 'resolved').not('report_id', 'is', null);
+            if (assignmentsError) { alert('Failed: ' + assignmentsError.message); return; }
+            if (!completedAssignments.length) { alert('No completed assignments found.'); return; }
+
+            const { data: reps, error: reportsError } = await window.emergencySystem.supabase
+                .from('reports').select('id,status').in('id', completedAssignments.map(a => a.report_id));
+            if (reportsError) { alert('Failed: ' + reportsError.message); return; }
+
+            const toUpdate = completedAssignments
+                .filter(a => reps.find(r => r.id === a.report_id && r.status !== 'completed'))
+                .map(a => a.report_id);
+
+            let ok = 0, fail = 0;
+            for (const id of toUpdate) {
+                const { error } = await window.emergencySystem.supabase.from('reports').update({ status: 'completed' }).eq('id', id);
+                error ? fail++ : ok++;
+            }
+            await loadReports();
+            alert(`Sync completed!\n✅ Updated: ${ok}\n❌ Failed: ${fail}`);
+        } catch (error) {
+            alert('Sync failed: ' + error.message);
+        }
+    }
+
+    // ── Display ───────────────────────────────────────────────────────────────
+    function getStatusClass(status) {
+        const map = { pending:'rp-s-pending', processing:'rp-s-processing', assigned:'rp-s-assigned',
+                      classified:'rp-s-assigned', active:'rp-s-active', completed:'rp-s-completed',
+                      resolved:'rp-s-resolved', closed:'rp-s-closed' };
+        return map[status] || 'rp-s-default';
+    }
+    function getTypeStyle(type) {
+        const map = { fire:'background:#fef2f2;color:#b91c1c', flood:'background:#eff6ff;color:#1d4ed8',
+                      accident:'background:#fefce8;color:#b45309', medical:'background:#eff6ff;color:#166534',
+                      earthquake:'background:#fff7ed;color:#c2410c', storm:'background:#f5f3ff;color:#6d28d9',
+                      false_alarm:'background:#f3f4f6;color:#6b7280', other:'background:#fff7ed;color:#92400e' };
+        return map[type] || 'background:#f3f4f6;color:#6b7280';
+    }
+    function getPriorityStyle(priority) {
+        const map = { 1:'color:#dc2626', 2:'color:#d97706', 3:'color:#ca8a04', 4:'color:#16a34a' };
+        return map[priority] || 'color:#6b7280';
+    }
+    function getPriorityIcon(priority) {
+        return { 1:'🔴', 2:'🟠', 3:'🟡', 4:'🟢' }[priority] || '⚪';
+    }
+
+    function displayReports() {
+        const tbody = document.getElementById('reportsTableBody');
+        if (!tbody) return;
+
+        const start = (currentPage - 1) * reportsPerPage;
+        const end = start + reportsPerPage;
+        const pageReports = filteredReports.slice(start, end);
+
+        if (!pageReports.length) {
+            tbody.innerHTML = `<tr><td colspan="10"><div class="rp-empty"><i class="bi bi-inbox"></i>No reports found</div></td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = pageReports.map(report => {
+            const shortId = report.id ? report.id.substring(0, 8) : 'N/A';
+            const typeLabel = (report.type || 'other').replace('_', ' ');
+            const statusLabel = (report.status || 'pending').toUpperCase();
+            const createdDate = report.created_at ? formatReportDate(report.created_at) : 'N/A';
+            const address = getLocationText(report);
+            const reporterName = report.reporter_full_name || report.reporter_name || 'Anonymous';
+
+            return `
+            <tr>
+                <td style="font-family:monospace;font-size:0.8rem;color:#6b7280;" title="${report.id || ''}">${shortId}…</td>
+                <td>
+                    <span class="rp-type-chip" style="${getTypeStyle(report.type)}">
+                        ${getEmergencyIcon(report.type)} ${typeLabel.toUpperCase()}
+                    </span>
+                </td>
+                <td style="font-weight:500;">${reporterName}</td>
+                <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    <a href="super-user-map.html?reportId=${report.id}" style="color:#2563eb;text-decoration:none;display:flex;align-items:center;gap:0.25rem;font-size:0.83rem;" title="View on Map">
+                        <i class="bi bi-geo-alt-fill" style="color:#2563eb;flex-shrink:0;"></i>${address}
+                    </a>
+                </td>
+                <td><span class="rp-status ${getStatusClass(report.status)}">${statusLabel}</span></td>
+                <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(report.responder_names || '')}">${report.responder_names || '—'}</td>
+                <td>
+                    <span class="rp-priority" style="${getPriorityStyle(report.priority || 4)}">
+                        ${getPriorityIcon(report.priority || 4)} ${getPriorityText(report.priority || 4)}
+                    </span>
+                </td>
+                <td>${report.backup_status === 'Success' ? '<span style="color:#16a34a;font-weight:600;" title="Backup completed">✓ Success</span>' : report.backup_status === 'Assigned' ? '<span style="color:#2563eb;font-weight:600;">Assigned</span>' : report.backup_status === 'Needs backup' ? '<span style="color:#dc2626;font-weight:600;">Needs backup</span>' : '—'}</td>
+                <td style="font-size:0.82rem;color:#6b7280;white-space:nowrap;">${createdDate}</td>
+                <td>
+                    <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                        <button onclick="viewReport('${report.id}')" class="rp-act rp-act-view" title="View Details">
+                            <i class="bi bi-eye-fill"></i> View
+                        </button>
+                        ${report.type ? `<button onclick="openCorrectionModalFromId('${report.id}')" class="rp-act rp-act-edit" title="Correct Classification">
+                            <i class="bi bi-pencil-square"></i>
+                        </button>` : ''}
+                        <button onclick="editReport('${report.id}')" class="rp-act" style="background:#f3e8ff;color:#7c3aed;" title="Edit">
+                            <i class="bi bi-pencil-fill"></i>
+                        </button>
+                        <button onclick="archiveReport('${report.id}')" class="rp-act" style="background:#f3f4f6;color:#6b7280;" title="Archive">
+                            <i class="bi bi-archive-fill"></i>
+                        </button>
+                        <button onclick="deleteReport('${report.id}')" class="rp-act" style="background:#fef2f2;color:#dc2626;" title="Delete">
+                            <i class="bi bi-trash-fill"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
+    }
+
+    // ── Filter ────────────────────────────────────────────────────────────────
+    function filterReports() {
+        const statusFilter = document.getElementById('statusFilter').value;
+        const typeFilter = document.getElementById('typeFilter').value;
+        const priorityFilter = document.getElementById('priorityFilter').value;
+
+        const needsBackupFilter = document.getElementById('needsBackupFilter')?.value || 'all';
+        filteredReports = allReports.filter(report => {
+            const statusMatch = statusFilter === 'all' || report.status === statusFilter;
+            const typeMatch = typeFilter === 'all' || report.type === typeFilter;
+            const priorityMatch = priorityFilter === 'all' || report.priority == priorityFilter;
+            const needsBackupMatch = needsBackupFilter === 'all' || (needsBackupFilter === 'yes' && report.needs_backup === true);
+            return statusMatch && typeMatch && priorityMatch && needsBackupMatch;
+        });
+
+        currentPage = 1;
+        displayReports();
+        updatePagination();
+    }
+
+    // ── Actions ───────────────────────────────────────────────────────────────
+    async function viewReport(reportId) {
+        currentReportId = reportId;
+        const modal = document.getElementById('viewReportModal');
+        modal.classList.remove('hidden');
+        modal.style.display = 'flex';
+        document.getElementById('vrBody').innerHTML = `<div style="text-align:center;padding:3rem;color:#6b7280;"><div class="spinner" style="width:2rem;height:2rem;border:3px solid #e5e7eb;border-top-color:#2563eb;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 1rem;"></div>Loading report details...</div>`;
+        try {
+            const report = await window.emergencySystem.getReportById(reportId);
+            if (!report) { document.getElementById('vrBody').innerHTML = '<p style="color:#ef4444;padding:2rem;">Report not found.</p>'; return; }
+            currentReportData = report;
+            if (report.reporter_uid) {
+                try {
+                    const { data } = await window.emergencySystem.supabase.functions.invoke('get-users', { body: {} });
+                    if (data?.users) {
+                        const u = data.users.find(x => (x.user_id || x.id) === report.reporter_uid);
+                        if (u) {
+                            report.reporter_email = u.email || '';
+                            report.reporter_student_number = u.student_number || u.studentNumber || '';
+                            report.reporter_phone = u.phone || u.contactNumber || '';
+                            report.reporter_full_name = u.name || u.full_name || report.reporter_name || '';
+                        }
+                    }
+                } catch(_) {}
+            }
+            await populateViewModal(report, reportId);
+        } catch(e) {
+            document.getElementById('vrBody').innerHTML = `<p style="color:#ef4444;padding:2rem;">Failed to load: ${e.message}</p>`;
+        }
+    }
+
+    async function populateViewModal(report, rId) {
+        let locationText = 'Location not specified';
+        if (report.location) {
+            if (typeof report.location === 'string') {
+                try { const l = JSON.parse(report.location); locationText = l.address || l.formatted_address || 'Location detected'; }
+                catch(_) { locationText = report.location; }
+            } else if (report.location.address) { locationText = report.location.address; }
+            else if (report.location.formatted_address) { locationText = report.location.formatted_address; }
+            else { locationText = 'Location detected'; }
+        }
+        const createdAt = report.created_at ? formatReportDate(report.created_at) : 'N/A';
+        const updatedAt = report.last_update ? formatReportDate(report.last_update) : 'Never updated';
+        let classification = report.corrected_description || report.ai_description || '';
+        if (classification && classification.includes('-')) { const parts = classification.split('-').map(p=>p.trim()); if(parts.length>1) classification=parts.slice(1).join('-').trim(); }
+        if (!classification) {
+            const msg = (report.message || '').trim();
+            const isGenericSource = /emergency\s+reported\s+from\s+mobile\s+app/i.test(msg);
+            const alreadyClassified = (report.status || '').toLowerCase() === 'classified' && (report.type || '').length > 0;
+            if (isGenericSource) {
+                const t = report.type || '';
+                if (alreadyClassified && t) {
+                    classification = t.charAt(0).toUpperCase() + t.slice(1).replace(/_/g, ' ') + ' Emergency';
+                } else {
+                    classification = t ? (t.charAt(0).toUpperCase() + t.slice(1).replace(/_/g, ' ') + ' (pending)') : 'Pending classification';
+                }
+            } else {
+                classification = msg || 'Not specified';
+                if (classification.length > 50) classification = classification.substring(0, 50) + '...';
+            }
+        }
+        const rName = report.reporter_full_name || report.reporter_name || 'Anonymous';
+        const rEmail = report.reporter_email || report.email || report.gmail || 'Not provided';
+        const rStuNo = report.reporter_student_number || report.student_number || 'Not provided';
+        const rPhone = report.reporter_phone || report.phone || report.contactNumber || 'Not provided';
+
+        // image
+        let imageUrl = report.image_url || report.photo_url || report.image || report.image_path || null;
+        if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
+            try { const p = window.emergencySystem?.supabase?.storage?.from('reports-images')?.getPublicUrl(imageUrl); if(p?.data?.publicUrl) imageUrl = p.data.publicUrl; } catch(_) {}
+        }
+        const imgHtml = imageUrl
+            ? `<img src="${imageUrl}" alt="Report image" style="width:100%;max-width:280px;height:180px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;">`
+            : `<div style="width:100%;max-width:280px;height:120px;background:#f3f4f6;border:2px dashed #d1d5db;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:0.85rem;">No image uploaded</div>`;
+
+        // assignments: include resolved so completed reports show who responded; include needs_backup and notes
+        let assignedText = 'Not assigned';
+        let needsBackupInModal = false;
+        let responderNote = '';
+        let backupStatusModal = '—';
+        try {
+            const statusesForDisplay = ['assigned', 'accepted', 'enroute', 'on_scene', 'resolved'];
+            const { data: asgn } = await window.emergencySystem.supabase.from('assignment').select('responder_id,status,needs_backup,notes,role').eq('report_id', rId).in('status', statusesForDisplay);
+            if (asgn && asgn.length > 0) {
+                const resp = await window.emergencySystem.getResponders();
+                assignedText = asgn.map(a => { const r = resp.find(x=>x.id===a.responder_id); return r?.name||`Responder ${(a.responder_id||'').substring(0,8)}`; }).join(', ');
+                needsBackupInModal = asgn.some(a => a.needs_backup === true);
+                const withNotes = asgn.filter(a => a.notes && a.notes.trim());
+                if (withNotes.length) responderNote = withNotes.map(a => a.notes.trim()).join('\n\n');
+                const backupAsgn = asgn.filter(a => a.role === 'backup');
+                if (backupAsgn.some(a => a.status === 'resolved')) backupStatusModal = 'Success';
+                else if (backupAsgn.length) backupStatusModal = 'Assigned';
+                else if (needsBackupInModal) backupStatusModal = 'Needs backup';
+            } else if (report.needs_backup) backupStatusModal = 'Needs backup';
+        } catch(_) { assignedText = report.responder_name || 'Not assigned'; }
+
+        // badge helpers
+        const typeIcons = {fire:'🔥',flood:'🌊',accident:'🚗',medical:'🏥',earthquake:'🌍',storm:'⛈️',false_alarm:'🚫',other:'⚠️'};
+        const typeLabels = {false_alarm:'False Alarm',non_emergency:'Non-Emergency'};
+        const t = report.type || 'other';
+        const typeBadge = `<span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.3rem 0.75rem;border-radius:8px;font-weight:600;font-size:0.85rem;background:#eff6ff;color:#1d4ed8;">${typeIcons[t]||'⚠️'} ${(typeLabels[t]||(t.toUpperCase().replace('_',' ')))}</span>`;
+        const statusColors = {pending:'#fef3c7|#d97706',processing:'#dbeafe|#2563eb',classified:'#fed7aa|#ea580c',assigned:'#e0e7ff|#7c3aed','in-progress':'#93c5fd|#1d4ed8','in_progress':'#93c5fd|#1d4ed8',completed:'#d1fae5|#047857',cancelled:'#f3f4f6|#6b7280'};
+        const sc = (statusColors[report.status]||'#f3f4f6|#6b7280').split('|');
+        const statusBadge = `<span style="padding:0.25rem 0.75rem;border-radius:20px;font-size:0.78rem;font-weight:600;text-transform:uppercase;background:${sc[0]};color:${sc[1]};">${(report.status||'unknown').toUpperCase()}</span>`;
+        const pColors = {'1':'#fee2e2|#dc2626','2':'#fef3c7|#d97706','3':'#dbeafe|#2563eb','4':'#f3f4f6|#6b7280'};
+        const pc = (pColors[report.priority||4]||'#f3f4f6|#6b7280').split('|');
+        const pLabels = {'1':'Critical','2':'High','3':'Medium','4':'Low'};
+        const priorityBadge = `<span style="padding:0.25rem 0.75rem;border-radius:20px;font-size:0.78rem;font-weight:600;background:${pc[0]};color:${pc[1]};">${pLabels[report.priority||4]||'Low'}</span>`;
+
+        document.getElementById('vrTitle').textContent = `Report #${rId.substring(0,8).toUpperCase()}`;
+        document.getElementById('vrBody').innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1rem;">
+            <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;"><i class="bi bi-exclamation-triangle" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">Emergency Information</strong></div>
+                <div style="padding:1rem;display:grid;gap:0.6rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Type</span><div>${typeBadge}</div></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Classification</span><div style="text-align:right;font-size:0.85rem;max-width:55%;">${escapeHtml(classification)}</div></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Status</span><div>${statusBadge}</div></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Priority</span><div>${priorityBadge}</div></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Severity</span><span style="font-size:0.85rem;">${escapeHtml(report.severity||'LOW')}</span></div>
+                </div>
+            </div>
+            <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;"><i class="bi bi-person" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">Reporter Information</strong></div>
+                <div style="padding:1rem;display:grid;gap:0.6rem;">
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Name</span><span style="font-size:0.85rem;">${escapeHtml(rName)}</span></div>
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Email</span><span style="font-size:0.85rem;word-break:break-all;max-width:60%;text-align:right;">${escapeHtml(rEmail)}</span></div>
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Student No.</span><span style="font-size:0.85rem;">${escapeHtml(rStuNo)}</span></div>
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Contact</span><span style="font-size:0.85rem;">${escapeHtml(rPhone)}</span></div>
+                </div>
+            </div>
+            <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;"><i class="bi bi-geo-alt" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">Location & Description</strong></div>
+                <div style="padding:1rem;display:grid;gap:0.6rem;">
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Location</span><span style="font-size:0.85rem;text-align:right;max-width:60%;">${escapeHtml(locationText)}</span></div>
+                    <div style="padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><div style="font-weight:600;font-size:0.85rem;color:#374151;margin-bottom:0.3rem;">Description</div><div style="font-size:0.85rem;color:#374151;">${escapeHtml(report.message||'No description provided')}</div></div>
+                    <div style="padding:0.4rem 0;">${imgHtml}</div>
+                </div>
+            </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.5rem;">
+            <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;"><i class="bi bi-person-badge" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">Assignment Information</strong></div>
+                <div style="padding:1rem;display:grid;gap:0.6rem;">
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Assigned Responder</span><span style="font-size:0.85rem;color:${assignedText!=='Not assigned'?'#1d4ed8':'#6b7280'};text-align:right;max-width:55%;">${escapeHtml(assignedText)}</span></div>
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Assignment ID</span><span style="font-size:0.85rem;">${escapeHtml(String(report.assignment_id||'Not assigned'))}</span></div>
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Backup status</span><span style="font-size:0.85rem;font-weight:600;color:${backupStatusModal==='Success'?'#16a34a':backupStatusModal==='Assigned'?'#2563eb':backupStatusModal==='Needs backup'?'#dc2626':'#6b7280'};">${backupStatusModal}</span></div>
+                    ${needsBackupInModal ? '<div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid #fef2f2;background:#fef2f2;margin:0 -1rem;padding:0.5rem 1rem;"><span style="font-weight:700;font-size:0.85rem;color:#dc2626;">🆘 Needs backup</span><span style="font-size:0.85rem;font-weight:600;color:#dc2626;">Yes — assign backup from below</span></div>' : ''}
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Response Time</span><span style="font-size:0.85rem;">${escapeHtml(String(report.response_time||'Not specified'))}</span></div>
+                    ${responderNote ? `<div style="padding:0.5rem 0 0;border-top:1px solid #f3f4f6;"><div style="font-weight:600;font-size:0.85rem;color:#374151;margin-bottom:0.35rem;"><i class="bi bi-chat-left-text"></i> Responder note</div><div style="font-size:0.85rem;color:#374151;background:#f9fafb;padding:0.6rem;border-radius:6px;white-space:pre-wrap;">${escapeHtml(responderNote)}</div></div>` : ''}
+                </div>
+            </div>
+            <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;"><i class="bi bi-clock-history" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">Timestamps</strong></div>
+                <div style="padding:1rem;display:grid;gap:0.6rem;">
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Created At</span><span style="font-size:0.85rem;">${createdAt}</span></div>
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Last Updated</span><span style="font-size:0.85rem;">${updatedAt}</span></div>
+                </div>
+            </div>
+            ${report.ai_analysis ? `
+            <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;"><i class="bi bi-robot" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">AI Analysis</strong></div>
+                <div style="padding:1rem;display:grid;gap:0.6rem;">
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Analysis</span><span style="font-size:0.85rem;">${escapeHtml(report.ai_analysis)}</span></div>
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Confidence</span><span style="font-size:0.85rem;">${Math.round(((report.ai_confidence ?? report.confidence ?? 0))*100)}%</span></div>
+                    <div style="display:flex;justify-content:space-between;padding:0.4rem 0;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Model</span><span style="font-size:0.85rem;">${escapeHtml(report.ai_model || (report.ai_ensemble_results ? 'Ensemble classifier' : 'Classifier') || 'Unknown')}</span></div>
+                </div>
+            </div>` : '<div></div>'}
+        </div>
+        <div style="display:flex;gap:1rem;padding-top:1rem;border-top:1px solid #e5e7eb;flex-wrap:wrap;">
+            <button onclick="window._assignAsBackup=false; showAssignResponderModal('${rId}')" class="btn btn-success btn-sm"><i class="bi bi-person-plus"></i> Assign Responder</button>
+            <button onclick="window._assignAsBackup=true; showAssignResponderModal('${rId}')" class="btn btn-sm" style="background:#0d9488;color:white;border:none;cursor:pointer;"><i class="bi bi-shield-plus"></i> Assign Backup</button>
+            <button onclick="closeViewModal();openCorrectionModalFromId('${rId}')" class="btn btn-warning btn-sm"><i class="bi bi-pencil-square"></i> Correct Classification</button>
+            <button onclick="closeViewModal(); openEditModal('${rId}')" class="btn btn-sm" style="background:#3b82f6;color:white;border:none;cursor:pointer;"><i class="bi bi-pencil"></i> Edit Report</button>
+            <button onclick="closeViewModal()" class="btn btn-secondary btn-sm"><i class="bi bi-x-lg"></i> Close</button>
+        </div>`;
+    }
+
+    function closeViewModal() {
+        const modal = document.getElementById('viewReportModal');
+        modal.classList.add('hidden');
+        modal.style.display = 'none';
+    }
+
+    async function openEditModal(reportId) {
+        currentReportId = reportId;
+        const modal = document.getElementById('editReportModal');
+        modal.style.display = 'flex';
+        document.getElementById('erTitle').textContent = `✏️ Edit Report #${reportId.substring(0,8).toUpperCase()}`;
+        document.getElementById('erSaveBtn').disabled = false;
+        document.getElementById('erSaveBtn').textContent = '✔ Save Changes';
+        try {
+            const report = await window.emergencySystem.getReportById(reportId);
+            if (!report) { showToast('Report not found', 'error'); closeEditModal(); return; }
+            currentReportData = report;
+            // Populate fields
+            document.getElementById('er_type').value = report.type || 'other';
+            document.getElementById('er_status').value = report.status || 'pending';
+            document.getElementById('er_priority').value = report.priority || 4;
+            document.getElementById('er_severity').value = report.severity || 'LOW';
+            document.getElementById('er_reporter_name').value = report.reporter_name || '';
+            document.getElementById('er_reporter_uid').value = report.reporter_uid || '';
+            let locationText = '';
+            if (report.location) {
+                if (typeof report.location === 'string') {
+                    try { const l = JSON.parse(report.location); locationText = l.address || l.formatted_address || ''; } catch(_) { locationText = report.location; }
+                } else { locationText = report.location.address || report.location.formatted_address || ''; }
+            }
+            document.getElementById('er_location').value = locationText;
+            document.getElementById('er_message').value = report.message || '';
+            document.getElementById('er_response_time').value = report.response_time || '60 minutes';
+            document.getElementById('er_ai_analysis').value = report.ai_analysis || '';
+            document.getElementById('er_recommendations').value = Array.isArray(report.recommendations) ? report.recommendations.join('\n') : (report.recommendations || '');
+        } catch(e) { showToast('Failed to load report: ' + e.message, 'error'); closeEditModal(); }
+    }
+
+    function closeEditModal() {
+        document.getElementById('editReportModal').style.display = 'none';
+    }
+
+    async function saveEditReport() {
+        const saveBtn = document.getElementById('erSaveBtn');
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Saving...';
+        try {
+            const locationText = document.getElementById('er_location').value.trim();
+            const updateData = {
+                type: document.getElementById('er_type').value,
+                status: document.getElementById('er_status').value,
+                priority: parseInt(document.getElementById('er_priority').value),
+                severity: document.getElementById('er_severity').value,
+                reporter_name: document.getElementById('er_reporter_name').value,
+                reporter_uid: document.getElementById('er_reporter_uid').value,
+                message: document.getElementById('er_message').value,
+                response_time: document.getElementById('er_response_time').value,
+                ai_analysis: document.getElementById('er_ai_analysis').value,
+                recommendations: document.getElementById('er_recommendations').value.split('\n').filter(r => r.trim()),
+                last_update: new Date().toISOString()
+            };
+            if (locationText) { updateData.location = { address: locationText, formatted_address: locationText }; }
+            const { error } = await window.emergencySystem.supabase.from('reports').update(updateData).eq('id', currentReportId);
+            if (error) throw error;
+            showToast('Report updated successfully!', 'success');
+            closeEditModal();
+            await loadReports();
+        } catch(e) {
+            showToast('Failed to save: ' + e.message, 'error');
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i class="bi bi-check-lg"></i> Save Changes';
+        }
+    }
+
+    async function showAssignResponderModal(reportId) {
+        currentReportId = reportId;
+        const isBackup = !!window._assignAsBackup;
+        const modal = document.getElementById('assignResponderModal');
+        const header = document.getElementById('assignResponderModalHeader');
+        const hint = document.getElementById('assignResponderModalHint');
+        const confirmBtn = document.getElementById('assignResponderConfirmBtn');
+        if (header) header.querySelector('h3').innerHTML = isBackup ? '<i class="bi bi-shield-plus"></i> Assign Backup Responder(s)' : '<i class="bi bi-person-plus"></i> Assign Responder(s)';
+        if (header) header.style.background = isBackup ? 'linear-gradient(135deg,#0d9488,#0f766e)' : 'linear-gradient(135deg,#1d4ed8,#2563eb)';
+        if (hint) hint.textContent = isBackup ? 'Select responder(s) to send as backup for this incident.' : 'Select one or more responders to assign to this report.';
+        if (confirmBtn) confirmBtn.innerHTML = isBackup ? '<i class="bi bi-shield-plus"></i> Assign Backup' : '<i class="bi bi-person-plus"></i> Assign Responders';
+        modal.style.display = 'flex';
+        const list = document.getElementById('vrResponderList');
+        list.innerHTML = '<div style="padding:1rem;text-align:center;color:#6b7280;">Loading responders...</div>';
+        try {
+            const responders = await window.emergencySystem.getResponders();
+            const activeStatuses = ['assigned', 'accepted', 'enroute', 'on_scene'];
+            let assignedIds = [];
+            try {
+                const { data } = await window.emergencySystem.supabase.from('assignment').select('responder_id').eq('report_id', reportId).in('status', activeStatuses);
+                if (data) assignedIds = data.map(a => a.responder_id);
+            } catch(_) {}
+            const allResponderIds = (responders || []).map(r => r.id);
+            let busyResponderIds = new Set();
+            try {
+                const { data: activeData } = await window.emergencySystem.supabase.from('assignment').select('responder_id, status, report_id').in('responder_id', allResponderIds);
+                // Busy = has active assignment to a *different* report (can't assign to another while assigned elsewhere)
+                busyResponderIds = new Set((activeData || []).filter(a => activeStatuses.includes(a.status) && a.report_id !== reportId).map(a => a.responder_id));
+            } catch(_) {}
+            list.innerHTML = '';
+            if (!responders || !responders.length) { list.innerHTML = '<div style="padding:1rem;text-align:center;color:#6b7280;">No responders available.</div>'; return; }
+            window._lastAssignModalResponders = responders;
+            const leaders = responders.filter(r => !r.leader_id);
+            const teams = leaders.map(leader => ({
+                leader,
+                name: (leader.team_name && leader.team_name.trim()) ? leader.team_name.trim() : ('Team ' + (leader.name || 'Unnamed')),
+                members: responders.filter(r => r.leader_id === leader.id)
+            }));
+            const ungrouped = responders.filter(r => r.leader_id && !leaders.find(l => l.id === r.leader_id));
+
+            function addRow(r, isAssigned, isBusy, isMember) {
+                const row = document.createElement('div');
+                row.style.cssText = `display:flex;align-items:center;gap:0.75rem;padding:0.65rem ${isMember ? '1.5rem' : '0.65rem'} 0.65rem;border-bottom:1px solid #f3f4f6;cursor:pointer;${isAssigned?'background:#eff6ff;border-left:3px solid #2563eb;':''}${isBusy?'background:#fffbeb;border-left:3px solid #f59e0b;':''}`;
+                const cb = document.createElement('input');
+                cb.type = 'checkbox'; cb.value = r.id; cb.checked = isAssigned; cb.disabled = isAssigned || isBusy;
+                cb.id = 'vr-resp-' + r.id;
+                cb.style.cssText = 'width:18px;height:18px;accent-color:#1d4ed8;';
+                const busyLabel = isBusy ? ' <span style="font-size:0.75rem;color:#b45309;font-weight:600;">Has active assignment (finish first)</span>' : '';
+                const info = document.createElement('div');
+                info.innerHTML = `<div style="font-weight:500;font-size:0.875rem;color:${isAssigned?'#1d4ed8':isBusy?'#92400e':'#1f2937'};">${escapeHtml(r.name)}${isAssigned?' <span style="font-size:0.75rem;color:#1d4ed8;font-weight:600;">✓ Assigned</span>':''}${busyLabel}</div><div style="font-size:0.75rem;color:#6b7280;">${escapeHtml((r.role||'responder') + (isMember ? ' (member)' : ' (leader)'))}</div>`;
+                row.addEventListener('click', e => { if (e.target.type !== 'checkbox' && !cb.disabled) cb.checked = !cb.checked; });
+                row.appendChild(cb); row.appendChild(info);
+                return { row, cb };
+            }
+
+            teams.forEach(team => {
+                const allIds = [team.leader.id, ...team.members.map(m => m.id)];
+                const allAssigned = allIds.every(id => assignedIds.includes(id));
+                const anyBusy = allIds.some(id => busyResponderIds.has(id));
+                const teamHead = document.createElement('div');
+                teamHead.style.cssText = 'display:flex;align-items:center;gap:0.5rem;margin:0.75rem 0 0.35rem;padding:0.4rem 0;border-bottom:1px solid #e5e7eb;';
+                const teamCb = document.createElement('input');
+                teamCb.type = 'checkbox';
+                teamCb.checked = allAssigned;
+                teamCb.disabled = allAssigned || anyBusy;
+                teamCb.style.cssText = 'width:18px;height:18px;accent-color:#1d4ed8;';
+                const teamLbl = document.createElement('span');
+                teamLbl.style.cssText = 'font-weight:600;font-size:0.9rem;color:#374151;cursor:pointer;';
+                teamLbl.textContent = team.name + ' (' + allIds.length + ') – Assign whole team';
+                teamLbl.addEventListener('click', () => { if (!teamCb.disabled) { teamCb.checked = !teamCb.checked; allIds.forEach(id => { const c = document.getElementById('vr-resp-' + id); if (c && !c.disabled) c.checked = teamCb.checked; }); } });
+                teamCb.addEventListener('change', () => { allIds.forEach(id => { const c = document.getElementById('vr-resp-' + id); if (c && !c.disabled) c.checked = teamCb.checked; }); });
+                teamHead.appendChild(teamCb); teamHead.appendChild(teamLbl);
+                list.appendChild(teamHead);
+                const leaderAssigned = assignedIds.includes(team.leader.id);
+                const leaderBusy = busyResponderIds.has(team.leader.id);
+                const { row: lRow, cb: lCb } = addRow(team.leader, leaderAssigned, leaderBusy, false);
+                list.appendChild(lRow);
+                team.members.forEach(m => { const ma = assignedIds.includes(m.id); const mb = busyResponderIds.has(m.id); list.appendChild(addRow(m, ma, mb, true).row); });
+            });
+            if (ungrouped.length) {
+                const ugHead = document.createElement('div');
+                ugHead.style.cssText = 'font-weight:600;font-size:0.9rem;color:#6b7280;margin:0.75rem 0 0.5rem;padding:0.4rem 0;border-bottom:1px solid #e5e7eb;';
+                ugHead.textContent = 'Ungrouped';
+                list.appendChild(ugHead);
+                ungrouped.forEach(r => list.appendChild(addRow(r, assignedIds.includes(r.id), busyResponderIds.has(r.id), false).row));
+            }
+        } catch(e) { list.innerHTML = `<div style="padding:1rem;text-align:center;color:#ef4444;">Failed to load: ${e.message}</div>`; }
+    }
+
+    function closeAssignResponderModalVR() {
+        document.getElementById('assignResponderModal').style.display = 'none';
+    }
+
+    async function confirmAssignResponderVR() {
+        // Only collect from responder checkboxes (id="vr-resp-<uuid>"); team "Assign whole team" checkboxes have no value and would send "on"
+        const checked = document.querySelectorAll('#vrResponderList input[type="checkbox"][id^="vr-resp-"]:checked:not(:disabled)');
+        let selectedIds = Array.from(checked).map(cb => cb.value).filter(v => v && v !== 'on');
+        if (!selectedIds.length) { showToast('Please select at least one responder', 'error'); return; }
+        const respondersList = window._lastAssignModalResponders || [];
+        const expandedSet = new Set(selectedIds);
+        selectedIds.forEach(leaderId => {
+            respondersList.filter(r => r.leader_id === leaderId).forEach(m => expandedSet.add(m.id));
+        });
+        selectedIds = Array.from(expandedSet);
+        try {
+            const activeStatuses = ['assigned', 'accepted', 'enroute', 'on_scene'];
+            const { data: existing } = await window.emergencySystem.supabase.from('assignment').select('responder_id').eq('report_id', currentReportId).in('status', activeStatuses);
+            const existingIds = existing ? existing.map(a => a.responder_id) : [];
+            const newIds = selectedIds.filter(id => !existingIds.includes(id));
+            if (!newIds.length) { showToast('All selected responders are already assigned', 'info'); closeAssignResponderModalVR(); return; }
+            // Block assigning responders who already have an active assignment to another report (must finish first)
+            const { data: allAssignmentsForResponders } = await window.emergencySystem.supabase.from('assignment').select('responder_id, status, report_id').in('responder_id', newIds);
+            const busyResponderIds = [...new Set((allAssignmentsForResponders || []).filter(a => activeStatuses.includes(a.status) && a.report_id !== currentReportId).map(a => a.responder_id))];
+            if (busyResponderIds.length > 0) {
+                const respondersList = window._lastAssignModalResponders || [];
+                const names = busyResponderIds.map(id => { const r = respondersList.find(x => x.id === id); return r ? (r.name || r.email || id) : id; }).join(', ');
+                showToast('Cannot assign: these responder(s) already have an active assignment and must finish it first: ' + names, 'error');
+                return;
+            }
+            const assignedAt = new Date().toISOString();
+            const assignAsBackup = !!window._assignAsBackup;
+            const rows = newIds.map(id => ({
+                report_id: currentReportId,
+                responder_id: id,
+                status: 'assigned',
+                assigned_at: assignedAt,
+                role: assignAsBackup ? 'backup' : 'primary'
+            }));
+            const { data: inserted, error } = await window.emergencySystem.supabase.from('assignment').insert(rows).select('id');
+            if (error) {
+                console.error('Assignment insert error:', error.code, error.message, error.details);
+                throw error;
+            }
+            if (!assignAsBackup) {
+                await window.emergencySystem.supabase.from('reports').update({ status: 'assigned', last_update: assignedAt }).eq('id', currentReportId).neq('status','completed');
+            }
+            showToast(assignAsBackup ? `Backup: ${newIds.length} responder(s) assigned.` : `${newIds.length} responder(s) assigned successfully!`, 'success');
+            closeAssignResponderModalVR();
+            await loadReports();
+            if (!document.getElementById('viewReportModal').classList.contains('hidden')) {
+                await viewReport(currentReportId);
+            }
+        } catch(e) {
+            const msg = e?.message || String(e);
+            const details = e?.details ? ' ' + JSON.stringify(e.details) : '';
+            console.error('Assign responder failed:', e);
+            showToast('Failed to assign: ' + msg + details, 'error');
+        }
+    }
+
+    function editReport(reportId) {
+        openEditModal(reportId);
+    }
+
+    async function archiveReport(reportId) {
+        if (!confirm('Are you sure you want to archive this report?')) return;
+        try {
+            await window.emergencySystem.archiveReport(reportId);
+            await loadReports();
+        } catch (error) {
+            alert('Failed to archive report: ' + error.message);
+        }
+    }
+
+    async function deleteReport(reportId) {
+        if (!confirm('Are you sure you want to delete this report? This action cannot be undone.')) return;
+        try {
+            await window.emergencySystem.deleteReport(reportId);
+            await loadReports();
+        } catch (error) {
+            alert('Failed to delete report: ' + error.message);
+        }
+    }
+
+    // ── Export ────────────────────────────────────────────────────────────────
+    function exportReports() {
+        const csvContent = generateCSV(filteredReports);
+        const blob = new Blob([csvContent], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `emergency-reports-${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+    }
+
+    function generateCSV(reports) {
+        const headers = ['ID', 'Type', 'Reporter', 'Reporter #', 'Location', 'Status', 'Responder', 'Priority', 'Backup status', 'Created', 'Message', 'Responder note(s)'];
+        const escapeCsv = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
+        const rows = reports.map(report => {
+            const reporterName = report.reporter_full_name || report.reporter_name || 'Anonymous';
+            const contactNumber = report.reporter_phone || report.phone || report.contactNumber || '';
+            const locationText = getLocationLatLong(report);
+            const messageText = (report.message || report.description || '').trim();
+            return [
+                report.id || 'N/A',
+                report.type || 'other',
+                reporterName,
+                contactNumber,
+                locationText,
+                report.status || 'pending',
+                report.responder_names || '',
+                getPriorityText(report.priority || 4),
+                report.backup_status || '—',
+                report.created_at ? formatReportDate(report.created_at) : 'N/A',
+                messageText,
+                report.responder_notes || ''
+            ];
+        });
+        return [headers, ...rows].map(row => row.map(escapeCsv).join(',')).join('\n');
+    }
+
+    // ── Pagination ────────────────────────────────────────────────────────────
+    function updatePagination() {
+        const totalPages = Math.ceil(filteredReports.length / reportsPerPage);
+        const start = (currentPage - 1) * reportsPerPage + 1;
+        const end = Math.min(currentPage * reportsPerPage, filteredReports.length);
+
+        document.getElementById('showingFrom').textContent = filteredReports.length ? start : 0;
+        document.getElementById('showingTo').textContent = filteredReports.length ? end : 0;
+        document.getElementById('totalReports').textContent = filteredReports.length;
+        document.getElementById('prevBtn').disabled = currentPage === 1;
+        document.getElementById('nextBtn').disabled = currentPage === totalPages || !totalPages;
+
+        const pageNumbers = document.getElementById('pageNumbers');
+        pageNumbers.innerHTML = '';
+        for (let i = 1; i <= totalPages; i++) {
+            const btn = document.createElement('button');
+            btn.textContent = i;
+            btn.className = `page-btn ${i === currentPage ? 'active' : ''}`;
+            btn.onclick = () => goToPage(i);
+            pageNumbers.appendChild(btn);
+        }
+    }
+
+    function goToPage(page) { currentPage = page; displayReports(); updatePagination(); }
+    function previousPage() { if (currentPage > 1) { currentPage--; displayReports(); updatePagination(); } }
+    function nextPage() { const tp = Math.ceil(filteredReports.length / reportsPerPage); if (currentPage < tp) { currentPage++; displayReports(); updatePagination(); } }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+    function getEmergencyIcon(type) {
+        const icons = { fire:'🔥', flood:'🌊', accident:'🚗', medical:'🏥', earthquake:'🌍', storm:'⛈️', false_alarm:'🚫', other:'⚠️' };
+        return icons[type || 'other'] || '⚠️';
+    }
+
+    function getPriorityText(priority) {
+        return { 1:'Critical', 2:'High', 3:'Medium', 4:'Low' }[priority] || 'Low';
+    }
+
+    /**
+     * Format report date. Backend returns timestamps with +00 (e.g. 15:18:54+00).
+     * That value is the submitter's local time stored as-is (not true UTC), so we
+     * strip the timezone and parse as local so it displays correctly (e.g. 15:18 → 3:18 PM).
+     */
+    function formatReportDate(dateString) {
+        if (dateString == null || dateString === '') return 'N/A';
+        let toParse = String(dateString).trim();
+        if (toParse.endsWith('Z')) {
+            toParse = toParse.slice(0, -1);
+        } else if (/[+-]\d{2}:?\d{2}$/.test(toParse)) {
+            toParse = toParse.replace(/[+-]\d{2}:?\d{2}$/, '');
+        }
+        const date = new Date(toParse);
+        if (isNaN(date.getTime())) return 'N/A';
+        return date.toLocaleString('en-PH', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
+        });
+    }
+
+    function showLoadingIndicator() {
+        const tbody = document.getElementById('reportsTableBody');
+        if (tbody) tbody.innerHTML = `<tr><td colspan="8"><div class="rp-empty"><i class="bi bi-hourglass-split"></i>Loading reports…</div></td></tr>`;
+    }
+
+    function hideLoadingIndicator() {}
+
+    // ── Classification Correction ─────────────────────────────────────────────
+    async function openCorrectionModalFromId(reportId) {
+        try {
+            const supabaseClient = window.emergencySystem?.supabase || window.supabase;
+            if (!supabaseClient) { showToast('Supabase client not initialized.', 'error'); return; }
+            const { data: report, error } = await supabaseClient.from('reports').select('*').eq('id', reportId).single();
+            if (error) { showToast('Failed to load report: ' + error.message, 'error'); return; }
+            if (report) openCorrectionModal(reportId, report);
+            else showToast('Report not found', 'error');
+        } catch (e) {
+            showToast('Failed to open correction form: ' + e.message, 'error');
+        }
+    }
+
+    function openCorrectionModal(reportId, reportData) {
+        currentReportForCorrection = { id: reportId, ...reportData };
+        const cm = document.getElementById('correction-modal');
+        cm.style.display = 'flex';
+        document.getElementById('current-type').textContent = (reportData.type || 'unknown').toUpperCase();
+        document.getElementById('current-confidence').textContent = reportData.confidence ? `${(reportData.confidence * 100).toFixed(0)}%` : 'N/A';
+        const aiInfo = document.getElementById('ai-analysis-info');
+        if (reportData.ai_description || reportData.ai_labels) {
+            let aiText = '';
+            if (reportData.ai_description) aiText += `<strong>Description:</strong> ${reportData.ai_description}<br>`;
+            if (reportData.ai_labels && Array.isArray(reportData.ai_labels)) aiText += `<strong>Tags:</strong> ${reportData.ai_labels.join(', ')}`;
+            aiInfo.innerHTML = aiText || 'No AI analysis available';
+        } else {
+            aiInfo.textContent = 'No AI analysis available';
+        }
+        document.getElementById('corrected-type').value = '';
+        document.getElementById('corrected-description').value = '';
+        document.getElementById('correction-reason').value = '';
+        document.querySelectorAll('input[type="checkbox"][name="issue-category"]').forEach(cb => cb.checked = false);
+    }
+
+    function closeCorrectionModal() {
+        document.getElementById('correction-modal').style.display = 'none';
+        currentReportForCorrection = null;
+    }
+
+    async function submitCorrection() {
+        const reportId = currentReportForCorrection?.id;
+        if (!reportId) { showToast('No report selected', 'error'); return; }
+
+        const correctedType = document.getElementById('corrected-type').value;
+        const correctedDescription = document.getElementById('corrected-description').value.trim();
+        const correctionReason = document.getElementById('correction-reason').value;
+        const issueCategories = Array.from(document.querySelectorAll('input[type="checkbox"][name="issue-category"]:checked')).map(cb => cb.value);
+
+        if (!correctedType) { showToast('Please select the correct emergency type', 'warning'); return; }
+        if (!correctionReason || correctionReason.trim().length < 20) { showToast('Please provide a detailed correction reason (minimum 20 characters)', 'warning'); return; }
+
+        const submitBtn = document.querySelector('#correction-modal button[type="submit"]');
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Submitting...'; }
+
+        try {
+            const supabaseClient = window.emergencySystem?.supabase || window.supabase;
+            if (!supabaseClient) { showToast('Supabase client not initialized.', 'error'); return; }
+
+            let { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) {
+                const { data: { session: refreshed } } = await supabaseClient.auth.refreshSession();
+                session = refreshed;
+            }
+            if (!session) { showToast('You must be logged in. Please log in again.', 'error'); return; }
+
+            const supabaseUrl =
+              window.EMERGENCY_CONFIG?.supabaseUrl ||
+              window.emergencySystem?.supabase?.supabaseUrl ||
+              'https://your-project.supabase.co';
+            const response = await fetch(`${supabaseUrl}/functions/v1/correct-classification`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ report_id: reportId, corrected_type: correctedType, corrected_description: correctedDescription || undefined, correction_reason: correctionReason.trim(), issue_categories: issueCategories, correction_confidence: true })
+            });
+            const result = await response.json();
+            if (response.ok && result.success) {
+                showToast('Classification corrected successfully!', 'success');
+                closeCorrectionModal();
+                loadReports();
+            } else {
+                showToast('Failed: ' + (result.error || 'Unknown error'), 'error');
+            }
+        } catch (error) {
+            showToast('Failed to submit correction. Please try again.', 'error');
+        } finally {
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Submit Correction'; }
+        }
+    }
+
+    // ── Logout ────────────────────────────────────────────────────────────────
+    function showLogoutConfirm() { document.getElementById('logoutModal').classList.remove('hidden'); }
+    function closeLogoutModal() { document.getElementById('logoutModal').classList.add('hidden'); }
+    async function confirmLogout() {
+        try {
+            closeLogoutModal();
+            await window.emergencySystem.signOut();
+            window.location.href = 'login.html';
+        } catch (error) {
+            alert('Failed to logout. Please try again.');
+        }
+    }
+
+    document.addEventListener('click', function (event) {
+        const lm = document.getElementById('logoutModal');
+        const cm = document.getElementById('correction-modal');
+        const vm = document.getElementById('viewReportModal');
+        const am = document.getElementById('assignResponderModal');
+        const em = document.getElementById('editReportModal');
+        if (event.target === lm) closeLogoutModal();
+        if (event.target === cm) closeCorrectionModal();
+        if (event.target === vm) closeViewModal();
+        if (event.target === am) closeAssignResponderModalVR();
+        if (event.target === em) closeEditModal();
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            closeLogoutModal();
+            closeCorrectionModal();
+            closeViewModal();
+            closeAssignResponderModalVR();
+            closeEditModal();
+        }
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,3578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Map View - Super User - LSPU Emergency Response System</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/su-header-shared.css">
+    <link rel="stylesheet" href="css/system-status.css">
+    <link rel="stylesheet" href="css/su-tour.css">
+    <link rel="stylesheet" href="css/logout-modal.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/supabase@2"></script>
+    <script src="js/supabase.js"></script>
+    <style>
+        /* Super User Navigation */
+        .su-nav {
+            background: #020617;
+            color: white;
+            padding: 0.75rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            box-shadow: 0 4px 12px rgba(15,23,42,0.45);
+            position: sticky;
+            top: 0;
+            z-index: 40;
+        }
+        .su-nav-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+        }
+        .su-nav-links {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 0.9rem;
+        }
+        .su-nav-link {
+            color: rgba(248,250,252,0.85);
+            text-decoration: none;
+            padding: 0.35rem 0.75rem;
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+        .su-nav-link:hover {
+            background: rgba(148,163,184,0.25);
+        }
+        .su-nav-link.active {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white;
+        }
+        .super-user-container {
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .main-content-wrapper {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        /* Modern Stat Cards for Map Page */
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .summary-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border-radius: 16px;
+            padding: 1.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 
+                        0 2px 4px -1px rgba(0, 0, 0, 0.06),
+                        0 0 0 1px rgba(0, 0, 0, 0.05);
+            border: none;
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .summary-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+        .summary-card:hover::before {
+            opacity: 1;
+        }
+        .summary-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 
+                        0 10px 10px -5px rgba(0, 0, 0, 0.04),
+                        0 0 0 1px rgba(139, 92, 246, 0.1);
+        }
+        .summary-card::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+        .summary-card:hover::after {
+            opacity: 1;
+        }
+        .summary-icon {
+            width: 72px;
+            height: 72px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            color: white;
+            flex-shrink: 0;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .summary-icon::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transform: rotate(45deg);
+            transition: all 0.6s ease;
+        }
+        .summary-card:hover .summary-icon::before {
+            animation: shine 0.6s ease;
+        }
+        .summary-card:hover .summary-icon {
+            transform: scale(1.1) rotate(5deg);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.2);
+        }
+        @keyframes shine {
+            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+        .summary-icon i {
+            font-size: 28px;
+            position: relative;
+            z-index: 1;
+        }
+        .summary-content {
+            flex: 1;
+            min-width: 0;
+        }
+        .summary-content h3 {
+            font-size: 2.75rem;
+            font-weight: 800;
+            line-height: 1;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+            transition: all 0.3s ease;
+        }
+        .summary-card:hover .summary-content h3 {
+            transform: scale(1.05);
+        }
+        .summary-content p {
+            font-size: 0.9375rem;
+            font-weight: 600;
+            color: #374151;
+            margin: 0;
+            letter-spacing: 0.01em;
+        }
+        .summary-card:nth-child(1) .summary-icon {
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 50%, #991b1b 100%);
+        }
+        .summary-card:nth-child(2) .summary-icon {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 50%, #6d28d9 100%);
+        }
+        .summary-card:nth-child(3) .summary-icon {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%);
+        }
+        .summary-card:nth-child(4) .summary-icon {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%);
+        }
+        @media (max-width: 768px) {
+            .summary-cards {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .summary-card {
+                padding: 1.5rem;
+            }
+            .summary-icon {
+                width: 64px;
+                height: 64px;
+                font-size: 24px;
+            }
+            .summary-content h3 {
+                font-size: 2.25rem;
+            }
+        }
+        /* Modern Operations Panel */
+        .operations-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+        .operations-panel .card {
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 
+                        0 2px 4px -1px rgba(0, 0, 0, 0.06),
+                        0 0 0 1px rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        .operations-panel .card:hover {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 
+                        0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .operations-panel .card-header {
+            background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+            padding: 1rem 1.25rem;
+            position: relative;
+        }
+        .operations-panel .card-header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.2), transparent);
+        }
+        .operations-panel .card-title {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .operations-panel .badge {
+            padding: 0.375rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-left: auto;
+        }
+        .badge-danger {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3);
+        }
+        .badge-info {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
+        }
+        .operations-panel .card-body {
+            padding: 1rem;
+        }
+        /* Modern Emergency Items */
+        .emergency-list,
+        .team-list {
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .emergency-list::-webkit-scrollbar,
+        .team-list::-webkit-scrollbar {
+            width: 6px;
+        }
+        .emergency-list::-webkit-scrollbar-track,
+        .team-list::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 3px;
+        }
+        .emergency-list::-webkit-scrollbar-thumb,
+        .team-list::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .emergency-list::-webkit-scrollbar-thumb:hover,
+        .team-list::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .emergency-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 1rem;
+            border: 1px solid rgba(226, 232, 240, 0.8);
+            border-radius: 12px;
+            margin-bottom: 0.75rem;
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+        .emergency-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .emergency-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1), 
+                        0 0 0 1px rgba(59, 130, 246, 0.15);
+            border-color: rgba(59, 130, 246, 0.3);
+            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+        }
+        .emergency-item:hover::before {
+            opacity: 1;
+        }
+        .emergency-item.active-emergency {
+            border-left: 4px solid #ef4444;
+            background: linear-gradient(135deg, #fef2f2 0%, #ffffff 100%);
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.15);
+        }
+        .emergency-item.active-emergency::before {
+            background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+            opacity: 1;
+        }
+        .emergency-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            flex-shrink: 0;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+        .emergency-item:hover .emergency-icon {
+            transform: scale(1.1);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+        .emergency-details {
+            flex: 1;
+            min-width: 0;
+        }
+        .emergency-details h4 {
+            margin: 0 0 0.375rem 0;
+            font-size: 0.9375rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.3;
+        }
+        .emergency-details p {
+            margin: 0 0 0.5rem 0;
+            font-size: 0.8125rem;
+            color: #64748b;
+            line-height: 1.4;
+        }
+        .emergency-details .badge {
+            display: inline-block;
+            padding: 0.25rem 0.625rem;
+            border-radius: 6px;
+            font-size: 0.6875rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+            margin-right: 0.5rem;
+            margin-bottom: 0.25rem;
+        }
+        .badge-pending {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            color: #92400e;
+        }
+        .badge-processing {
+            background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+            color: #1e40af;
+        }
+        .badge-classified {
+            background: linear-gradient(135deg, #fed7aa 0%, #fdba74 100%);
+            color: #9a3412;
+        }
+        .badge-assigned {
+            background: linear-gradient(135deg, #e9d5ff 0%, #d8b4fe 100%);
+            color: #6b21a8;
+        }
+        .badge-in-progress {
+            background: linear-gradient(135deg, #cffafe 0%, #a5f3fc 100%);
+            color: #164e63;
+        }
+        .badge-completed {
+            background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+            color: #065f46;
+        }
+        .badge-cancelled {
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            color: #374151;
+        }
+        /* Filter Buttons */
+        .filter-controls {
+            margin-top: 1rem;
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .filter-btn {
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+            background: #f1f5f9;
+            color: #64748b;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .filter-btn:hover {
+            background: #e2e8f0;
+            color: #475569;
+            transform: translateY(-1px);
+        }
+        .filter-btn.active {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border-color: #2563eb;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+        }
+        .filter-btn.active:hover {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        }
+        .assigned-info {
+            display: block;
+            color: #8b5cf6;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-top: 0.375rem;
+            padding: 0.25rem 0.5rem;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(139, 92, 246, 0.05) 100%);
+            border-radius: 6px;
+            border: 1px solid rgba(139, 92, 246, 0.2);
+        }
+        .report-time {
+            display: block;
+            color: #64748b;
+            font-size: 0.6875rem;
+            font-weight: 500;
+            margin-top: 0.375rem;
+        }
+        /* Modern Team Items */
+        .team-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            border: 1px solid rgba(226, 232, 240, 0.8);
+            border-radius: 12px;
+            margin-bottom: 0.75rem;
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+        .team-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .team-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1), 
+                        0 0 0 1px rgba(59, 130, 246, 0.15);
+            border-color: rgba(59, 130, 246, 0.3);
+            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+        }
+        .team-item:hover::before {
+            opacity: 1;
+        }
+        .team-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            color: white;
+            flex-shrink: 0;
+            box-shadow: 0 4px 8px rgba(139, 92, 246, 0.3);
+            transition: all 0.3s ease;
+        }
+        .team-item:hover .team-avatar {
+            transform: scale(1.1) rotate(5deg);
+            box-shadow: 0 6px 12px rgba(139, 92, 246, 0.4);
+        }
+        .team-details {
+            flex: 1;
+            min-width: 0;
+        }
+        .team-details h4 {
+            margin: 0 0 0.25rem 0;
+            font-size: 0.9375rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.3;
+        }
+        .team-details p {
+            margin: 0 0 0.375rem 0;
+            font-size: 0.8125rem;
+            color: #64748b;
+            line-height: 1.4;
+        }
+        .team-details .team-leader {
+            margin: 0.125rem 0 0.375rem 0;
+            color: #475569;
+        }
+        .team-details .badge {
+            display: inline-block;
+            padding: 0.25rem 0.625rem;
+            border-radius: 6px;
+            font-size: 0.6875rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+        }
+        .badge-available,
+        .badge-active {
+            background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+            color: #065f46;
+        }
+        @media (max-width: 768px) {
+            .operations-panel {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 
+                        0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+        .card-header {
+            background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+            padding: 1.5rem;
+            position: relative;
+        }
+        .card-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 0;
+        }
+        .card-subtitle {
+            font-size: 0.9375rem;
+            color: #64748b;
+            margin: 0.5rem 0 0 0;
+        }
+        .card-body {
+            padding: 1.5rem;
+        }
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+        }
+        .btn-sm {
+            padding: 0.375rem 0.75rem;
+            font-size: 0.875rem;
+        }
+        .btn-outline-primary {
+            background: transparent;
+            border: 1px solid #3b82f6;
+            color: #3b82f6;
+        }
+        .btn-outline-primary:hover {
+            background: #3b82f6;
+            color: white;
+        }
+        .btn-outline-secondary {
+            background: transparent;
+            border: 1px solid #6b7280;
+            color: #6b7280;
+        }
+        .btn-outline-secondary:hover {
+            background: #6b7280;
+            color: white;
+        }
+        .btn-outline-info {
+            background: transparent;
+            border: 1px solid #06b6d4;
+            color: #06b6d4;
+        }
+        .btn-outline-info:hover {
+            background: #06b6d4;
+            color: white;
+        }
+        .d-flex {
+            display: flex;
+        }
+        .justify-content-between {
+            justify-content: space-between;
+        }
+        .align-items-center {
+            align-items: center;
+        }
+        .map-controls {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e2e8f0;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .text-muted {
+            color: #6b7280;
+        }
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            backdrop-filter: blur(4px);
+        }
+        .modal.hidden {
+            display: none;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            max-width: 600px;
+            width: 90%;
+            box-shadow: 0 20px 25px rgba(0, 0, 0, 0.3);
+        }
+        /* Super-user "View Details" modal uses an embedded report page */
+        #reportDetailsModal .modal-content {
+            padding: 0;
+            max-width: 1100px;
+            width: 95%;
+        }
+        #reportDetailsModal .report-details-shell {
+            display: flex;
+            flex-direction: column;
+            max-height: 90vh;
+        }
+        #reportDetailsModal .report-details-header {
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:14px;
+            padding: 0.95rem 1.1rem;
+            border-bottom: 1px solid rgba(229,231,235,0.65);
+            background: linear-gradient(135deg,#1d4ed8 0%,#2563eb 100%);
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+        #reportDetailsModal .report-details-title {
+            font-size: 1rem;
+            font-weight: 800;
+            color: white;
+            margin: 0;
+        }
+        #reportDetailsModal .report-details-subtitle {
+            margin: 0.25rem 0 0 0;
+            font-size: 0.8rem;
+            opacity: 0.9;
+            color: rgba(255,255,255,0.92);
+        }
+        #reportDetailsModal .report-details-body {
+            padding: 0;
+            height: calc(90vh - 58px);
+        }
+@keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px) scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        /* Responder marker: keep icon centered on lat/lng so spider legs align to circle center */
+        .responder-marker {
+            transition: transform 0.3s ease;
+            width: 30px !important;
+            height: 30px !important;
+            margin-left: -15px !important;
+            margin-top: -15px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 0 !important;
+        }
+        .responder-marker:hover {
+            transform: scale(1.1);
+            z-index: 1000;
+        }
+        .responder-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border: 2px solid white;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            }
+            50% {
+                box-shadow: 0 2px 16px rgba(59, 130, 246, 0.6);
+            }
+        }
+        @keyframes sosPulse {
+            0%   { transform: scale(1);   opacity: 0.8; }
+            100% { transform: scale(2.2); opacity: 0; }
+        }
+        /* Smooth marker movement */
+        .leaflet-marker-icon {
+            transition: transform 0.3s ease;
+        }
+        /* Assignment connection lines */
+        .assignment-connection {
+            cursor: pointer;
+            transition: opacity 0.3s ease;
+        }
+        .assignment-connection:hover {
+            opacity: 1 !important;
+            stroke-width: 5;
+        }
+        /* Assignment popup styling */
+        .assignment-popup {
+            min-width: 200px;
+        }
+        .assignment-popup h4 {
+            margin: 0 0 10px 0;
+            color: #1e293b;
+            font-size: 1rem;
+        }
+        .assignment-popup p {
+            margin: 5px 0;
+            font-size: 0.875rem;
+        }
+        /* Ensure responder markers are always visible and on top (do not use position: relative – it breaks icon placement) */
+        .responder-marker {
+            z-index: 1000 !important;
+        }
+        .leaflet-marker-icon.responder-marker {
+            z-index: 1000 !important;
+        }
+        /* Responder cluster icons (blue) */
+        .responder-cluster .marker-cluster-small,
+        .responder-cluster .marker-cluster-medium,
+        .responder-cluster .marker-cluster-large {
+            background-color: rgba(37, 99, 235, 0.5);
+        }
+        .responder-cluster div {
+            background-color: rgba(37, 99, 235, 0.8);
+            color: #fff;
+        }
+        /* ── Super-User Sidebar Theme ── */
+        .sidebar { background: linear-gradient(180deg, #0f172a 0%, #1e3a8a 100%) !important; }
+        .nav-item.active { background: rgba(59,130,246,0.2) !important; color: #93c5fd !important; border-left: 3px solid #2563eb !important; border-top: none !important; border-right: none !important; border-bottom: none !important; font-weight: 600; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .nav-item:hover { background: rgba(59,130,246,0.1) !important; color: #a7f3d0 !important; border-left-color: rgba(59,130,246,0.4) !important; }
+        .status-dot.online { background: #2563eb !important; box-shadow: 0 0 0 3px rgba(59,130,246,0.25) !important; }
+        .user-avatar { background: rgba(59,130,246,0.25) !important; color: #93c5fd !important; }
+        .sidebar-header { border-bottom: 1px solid rgba(59,130,246,0.15) !important; }
+        .system-status { padding: 10px 20px; border-bottom: 1px solid rgba(59,130,246,0.15); }
+        .su-role-badge { display:inline-flex; align-items:center; gap:4px; font-size:0.65rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; background:rgba(59,130,246,0.2); color:#93c5fd; border:1px solid rgba(59,130,246,0.4); border-radius:9999px; padding:2px 8px; margin-top:4px; }
+        .su-logout-btn { width:100%; padding:0.75rem 1rem; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#fca5a5; border-radius:8px; font-size:0.875rem; font-weight:500; cursor:pointer; transition:all 0.2s ease; display:flex; align-items:center; gap:0.5rem; }
+        .su-logout-btn:hover { background:#EF4444 !important; border-color:#EF4444 !important; color:white !important; }
+        .su-content-header { background:linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color:white; padding:1.5rem 2rem; border-radius:16px; box-shadow:0 8px 24px rgba(0,0,0,0.15); border-left:4px solid #2563eb; margin-bottom:1.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; }
+        .su-content-header h1 { margin:0; font-size:1.5rem; font-weight:700; display:flex; align-items:center; gap:0.75rem; }
+        .su-content-header h1 i { color:#93c5fd; }
+        .su-content-header p { margin:0.4rem 0 0 0; font-size:0.875rem; opacity:0.8; }
+
+        /* ── Map Page Modern Layout ── */
+        .mv-header { background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%); border-radius:20px; padding:1.75rem 2rem; margin-bottom:1.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; box-shadow:0 8px 32px rgba(0,0,0,0.18); position:relative; overflow:hidden; }
+        .mv-header::before { content:''; position:absolute; top:-40px; right:-40px; width:160px; height:160px; background:rgba(59,130,246,0.12); border-radius:50%; }
+        .mv-header::after  { content:''; position:absolute; bottom:-30px; right:80px; width:100px; height:100px; background:rgba(59,130,246,0.07); border-radius:50%; }
+        .mv-header h1 { margin:0; font-size:1.6rem; font-weight:800; color:white; display:flex; align-items:center; gap:0.7rem; letter-spacing:-0.02em; }
+        .mv-header h1 i { color:#93c5fd; }
+        .mv-header p  { margin:0.3rem 0 0; font-size:0.875rem; color:rgba(255,255,255,0.7); }
+        .mv-header { background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%); border-radius:20px; padding:1.75rem 2rem; margin-bottom:1.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; box-shadow:0 8px 32px rgba(0,0,0,0.18); position:relative; overflow:hidden; }
+        .mv-header::before { content:''; position:absolute; top:-40px; right:-40px; width:160px; height:160px; background:rgba(59,130,246,0.12); border-radius:50%; }
+        .mv-header::after  { content:''; position:absolute; bottom:-30px; right:80px; width:100px; height:100px; background:rgba(59,130,246,0.07); border-radius:50%; }
+        .mv-header h1 { margin:0; font-size:1.6rem; font-weight:800; color:white; display:flex; align-items:center; gap:0.7rem; letter-spacing:-0.02em; }
+        .mv-header h1 i { color:#93c5fd; }
+        .mv-header p  { margin:0.3rem 0 0; font-size:0.875rem; color:rgba(255,255,255,0.7); }
+        .mv-main { padding:1.75rem; background:#f1f5f9; min-height:100vh; }
+
+        /* Page header */
+        .mv-su-badge { background:rgba(59,130,246,0.18); border:1px solid rgba(59,130,246,0.4); color:#93c5fd; border-radius:9999px; padding:0.3rem 0.9rem; font-size:0.72rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; display:inline-flex; align-items:center; gap:0.35rem; }
+        .mv-live-badge { background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.4); color:#fca5a5; border-radius:9999px; padding:0.3rem 0.9rem; font-size:0.72rem; font-weight:700; display:inline-flex; align-items:center; gap:0.4rem; }
+        .mv-live-dot { width:7px; height:7px; border-radius:50%; background:#ef4444; animation:mvLivePulse 1.5s infinite; }
+        @keyframes mvLivePulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.4)} }
+        .mv-btn { padding:0.45rem 1.05rem; border-radius:10px; border:none; font-size:0.83rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:0.35rem; transition:filter 0.15s,transform 0.15s; white-space:nowrap; }
+        .mv-btn:hover { filter:brightness(1.08); transform:translateY(-1px); }
+        .mv-btn-green   { background:linear-gradient(135deg,#2563eb,#1d4ed8); color:white; box-shadow:0 2px 8px rgba(59,130,246,0.3); }
+        .mv-btn-outline { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.25)!important; color:rgba(255,255,255,0.9); }
+        .mv-btn-sm { padding:0.32rem 0.7rem; font-size:0.78rem; }
+
+        /* Stat cards - override with green hover */
+        .summary-card:hover { border-color:rgba(59,130,246,0.2)!important; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1), 0 0 0 1px rgba(59,130,246,0.1)!important; }
+
+        /* Panel */
+        .mv-panel { background:white; border-radius:16px; box-shadow:0 2px 12px rgba(0,0,0,0.06); border:1px solid rgba(0,0,0,0.04); overflow:hidden; margin-bottom:1.25rem; }
+        .mv-panel-header { padding:1rem 1.5rem; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.6rem; }
+        .mv-panel-title { font-size:0.95rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:0.5rem; }
+        .mv-panel-title i { color:#2563eb; }
+        .mv-panel-body { padding:0; }
+
+        /* Map itself */
+        #map { height:520px; width:100%; border-radius:0 0 16px 16px; background:#e5e7eb; }
+
+        /* Filter buttons — green active */
+        .filter-btn.active { background:linear-gradient(135deg,#2563eb,#1d4ed8)!important; color:white!important; border-color:#1d4ed8!important; box-shadow:0 2px 8px rgba(59,130,246,0.35)!important; }
+        .filter-btn.active:hover { background:linear-gradient(135deg,#1d4ed8,#1e40af)!important; }
+        .filter-btn { border-radius:10px!important; font-size:0.8rem!important; }
+
+        /* Map controls — modern toolbar */
+        .mv-map-toolbar { display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; }
+        .mv-map-controls { display:flex; gap:0.4rem; flex-wrap:wrap; align-items:center; }
+        .mv-map-controls .mv-btn {
+            background:#fff;
+            color:#475569;
+            border:1.5px solid #e2e8f0;
+            border-radius:10px;
+            font-weight:600;
+            transition:all 0.2s ease;
+        }
+        .mv-map-controls .mv-btn:hover {
+            background:#f8fafc;
+            border-color:#cbd5e1;
+            color:#0f172a;
+            box-shadow:0 2px 8px rgba(0,0,0,0.06);
+        }
+        .mv-layer-toggle { margin-right: 2px; }
+        .mv-layer-toggle.active {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+            color: white !important;
+            border-color: #1d4ed8 !important;
+            box-shadow: 0 2px 8px rgba(59,130,246,0.35) !important;
+        }
+        .mv-layer-toggle.active:hover {
+            background: linear-gradient(135deg, #1d4ed8, #1e40af) !important;
+        }
+        .mv-layer-toggle:not(.active) {
+            background: #ffffff !important;
+            color: #475569 !important;
+            border-color: #e2e8f0 !important;
+            opacity: 1 !important;
+            box-shadow: none !important;
+        }
+        .mv-layer-toggle:not(.active):hover {
+            background: #f8fafc !important;
+            color: #0f172a !important;
+        }
+        .mv-map-controls .mv-btn-fit-all {
+            background:linear-gradient(135deg,#0ea5e9 0%,#0284c7 100%);
+            color:#fff;
+            border:none;
+            box-shadow:0 2px 8px rgba(14,165,233,0.35);
+        }
+        .mv-map-controls .mv-btn-fit-all:hover {
+            background:linear-gradient(135deg,#0284c7 0%,#0369a1 100%);
+            box-shadow:0 4px 12px rgba(14,165,233,0.45);
+            transform:translateY(-1px);
+        }
+        .mv-map-controls .mv-btn-green { border:none; }
+
+        /* Operations grid */
+        .mv-ops-grid { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; }
+        @media (max-width:800px) { .mv-ops-grid { grid-template-columns:1fr; } }
+
+        /* Ops panel header */
+        .mv-ops-badge { padding:0.25rem 0.65rem; border-radius:9999px; font-size:0.72rem; font-weight:800; }
+        .mv-ops-badge-red   { background:#fef2f2; color:#dc2626; }
+        .mv-ops-badge-blue  { background:#eff6ff; color:#2563eb; }
+
+        /* Live update ticker */
+        .mv-last-update { font-size:0.72rem; color:rgba(255,255,255,0.6); display:flex; align-items:center; gap:0.4rem; }
+    </style>
+</head>
+<body class="map-page">
+<div class="dashboard-container">
+    <!-- Sidebar -->
+    <div class="sidebar" style="display:flex;flex-direction:column;">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <img src="images/logolspu.jpg" alt="LSPU Logo"
+                     style="width:50px;height:50px;object-fit:contain;border-radius:50%;border:2px solid rgba(52,211,153,0.6);display:block;">
+                <div class="logo-text">
+                    <h3 style="margin:0;font-size:15px;font-weight:700;color:white;">Super User</h3>
+                    <p style="margin:2px 0 0 0;font-size:11px;color:rgba(255,255,255,0.6);">Emergency Response</p>
+                    <span class="su-role-badge"><i class="bi bi-shield-star-fill"></i> Super User</span>
+                </div>
+            </div>
+        </div>
+        <div class="system-status">
+            <div class="status-indicator">
+                <span class="status-dot online"></span>
+                <span style="font-size:0.8rem;color:rgba(255,255,255,0.75);">System Status: Online</span>
+            </div>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="super-user.html" class="nav-item"><i class="bi bi-house"></i> Dashboard</a>
+            <a href="super-user-reports.html" class="nav-item"><i class="bi bi-clipboard-data"></i> Emergency Reports</a>
+            <a href="super-user-early-warning.html" class="nav-item"><i class="bi bi-shield-exclamation"></i> Early Warning</a>
+            <a href="super-user-map.html" class="nav-item active"><i class="bi bi-map"></i> Map View</a>
+            <a href="super-user-announcements.html" class="nav-item"><i class="bi bi-megaphone-fill"></i> Announcements</a>
+            <a href="readiness-safety-notice.html" class="nav-item"><i class="bi bi-shield-check"></i> Readiness & Safety</a>
+            <a href="super-user-sos-alerts.html" class="nav-item"><i class="bi bi-exclamation-octagon-fill"></i> SOS Alerts</a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info-card">
+                <div class="user-avatar">S</div>
+                <div class="user-details">
+                    <h4 id="suUserName" style="margin:0;font-size:0.875rem;font-weight:600;color:white;">Super User</h4>
+                    <p style="margin:0;font-size:0.75rem;color:rgba(255,255,255,0.55);">LSPU Command</p>
+                </div>
+            </div>
+            <button class="su-logout-btn" onclick="showLogoutConfirm()">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </button>
+        </div>
+    </div>
+    <!-- Main Content -->
+    <div class="main-content mv-main">
+
+        <!-- Page Header -->
+        <div class="su-page-header">
+            <div>
+                <h1><i class="bi bi-map-fill"></i> Map View</h1>
+                <p>Real-time emergency locations &amp; response teams · LSPU Sta. Cruz Campus</p>
+                <div class="mv-last-update" style="margin-top:0.4rem;">
+                    <i class="bi bi-clock"></i> Last updated: <span id="mapLastUpdated">—</span>
+                </div>
+            </div>
+            <div class="su-header-right">
+                <button type="button" id="su-take-tour-btn" class="su-tour-btn" title="Take a guided tour"><i class="bi bi-question-circle-fill"></i> Take a tour</button>
+                <button type="button" id="refreshMapBtn" onclick="refreshMap()" class="mv-btn mv-btn-green" title="Reload map data">
+                    <i class="bi bi-arrow-clockwise" id="refreshMapIcon"></i>
+                    <span id="refreshMapLabel">Refresh</span>
+                </button>
+                <span class="su-badge"><i class="bi bi-shield-star-fill"></i> Super User</span>
+                <div class="su-header-time">
+                    <div class="time-label">Logged in as</div>
+                    <div class="time-value" id="userEmail">Super User</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stat Cards -->
+        <div class="summary-cards" style="margin-bottom:1.25rem;">
+            <div class="summary-card">
+                <div class="summary-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+                <div class="summary-content">
+                    <h3 id="totalEmergencies">0</h3>
+                    <p>Total Emergencies</p>
+                </div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-icon"><i class="bi bi-people-fill"></i></div>
+                <div class="summary-content">
+                    <h3 id="totalResponders">0</h3>
+                    <p>Active Responders</p>
+                </div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-icon" style="background:linear-gradient(135deg,#ef4444 0%,#b91c1c 50%,#991b1b 100%);"><i class="bi bi-exclamation-octagon-fill"></i></div>
+                <div class="summary-content">
+                    <h3 id="activeSOSCount">0</h3>
+                    <p>Active SOS</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Panel -->
+        <div class="mv-panel">
+            <div class="mv-panel-header">
+                <div class="mv-panel-title">
+                    <i class="bi bi-geo-alt-fill"></i> Emergency Map
+                    <span style="font-size:0.72rem;font-weight:500;color:#9ca3af;margin-left:0.25rem;">· LSPU Sta. Cruz, Laguna</span>
+                </div>
+                <div class="mv-map-toolbar">
+                    <div class="filter-controls" style="margin-top:0;">
+                        <button class="filter-btn" data-filter="all" onclick="setFilter('all')" id="filterAll">
+                            <i class="bi bi-list-ul"></i> All
+                        </button>
+                        <button class="filter-btn active" data-filter="active" onclick="setFilter('active')" id="filterActive">
+                            <i class="bi bi-exclamation-circle-fill"></i> Active
+                        </button>
+                        <button class="filter-btn" data-filter="completed" onclick="setFilter('completed')" id="filterCompleted">
+                            <i class="bi bi-check-circle-fill"></i> Completed
+                        </button>
+                    </div>
+                    <div class="mv-map-controls">
+                            <span class="mv-layer-label" style="font-size:0.75rem;color:#6b7280;margin-right:4px;">Layers:</span>
+                            <button class="mv-btn mv-btn-sm mv-layer-toggle active" onclick="toggleLayer('emergencies')" id="layerEmergencies" title="Show/hide emergency markers">
+                                <i class="bi bi-exclamation-octagon-fill"></i> Emergencies
+                            </button>
+                            <button class="mv-btn mv-btn-sm mv-layer-toggle active" onclick="toggleLayer('responders')" id="layerResponders" title="Show/hide response team markers">
+                                <i class="bi bi-people-fill"></i> Response Teams
+                            </button>
+                        <button class="mv-btn mv-btn-sm" onclick="toggleClusterView()" id="clusterToggle">
+                            <i class="bi bi-layers-fill"></i> Cluster emergency
+                        </button>
+                        <button class="mv-btn mv-btn-sm" onclick="toggleResponderClusterView()" id="responderClusterToggle" title="Cluster or show response team markers individually">
+                            <i class="bi bi-people-fill"></i> Cluster responders
+                        </button>
+                        <button class="mv-btn mv-btn-sm mv-btn-fit-all" onclick="fitAllMarkers()" title="Fit map to show all emergencies, responders &amp; SOS">
+                            <i class="bi bi-arrows-fullscreen"></i> Fit All
+                        </button>
+                        <button class="mv-btn mv-btn-sm mv-btn-green" onclick="goToLSPU()" title="Center on LSPU campus">
+                            <i class="bi bi-building"></i> LSPU
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="mv-panel-body">
+                <div id="map"></div>
+            </div>
+        </div>
+
+        <!-- Operations Panel -->
+        <div class="mv-ops-grid">
+            <!-- Active Emergencies -->
+            <div class="mv-panel">
+                <div class="mv-panel-header">
+                    <div class="mv-panel-title">
+                        <i class="bi bi-exclamation-octagon-fill" style="color:#ef4444;"></i>
+                        <span id="emergenciesTitle">Active Emergencies</span>
+                    </div>
+                    <span class="mv-ops-badge mv-ops-badge-red" id="activeCount">0</span>
+                </div>
+                <div class="mv-panel-body" style="padding:1rem;">
+                    <div id="activeEmergencies" class="emergency-list">
+                        <div style="text-align:center;padding:2rem;color:#9ca3af;">
+                            <i class="bi bi-hourglass-split" style="font-size:1.75rem;display:block;margin-bottom:0.5rem;"></i>
+                            Loading emergencies…
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Response Teams -->
+            <div class="mv-panel">
+                <div class="mv-panel-header">
+                    <div class="mv-panel-title">
+                        <i class="bi bi-people-fill" style="color:#2563eb;"></i> Response Teams
+                    </div>
+                    <span class="mv-ops-badge mv-ops-badge-blue" id="teamCount">0</span>
+                </div>
+                <div class="mv-panel-body" style="padding:1rem;">
+                    <div id="responseTeams" class="team-list">
+                        <div style="text-align:center;padding:2rem;color:#9ca3af;">
+                            <i class="bi bi-hourglass-split" style="font-size:1.75rem;display:block;margin-bottom:0.5rem;"></i>
+                            Loading teams…
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- end .main-content -->
+</div><!-- end .dashboard-container -->
+
+<script>
+window.SU_TOUR_STEPS = [
+    { sel: '.su-page-header', title: 'Map View', desc: 'Real-time emergency locations and response teams for LSPU Sta. Cruz Campus. Use Refresh to update the map.' },
+    { sel: '.summary-cards', title: 'Summary stats', desc: 'Total emergencies and active responders at a glance.' },
+    { sel: '.mv-panel', title: 'Emergency map', desc: 'Interactive map showing emergency reports and responders. Use All / Active / Completed to filter. Click markers for details.' },
+    { sel: '.sidebar-nav', title: 'Navigation', desc: 'Go to Dashboard, Emergency Reports, Early Warning, Announcements, Readiness & Safety, or SOS Alerts.' }
+];
+</script>
+<script src="js/su-tour.js"></script>
+    <script>
+        let map;
+        let emergencyMarkers = [];
+        let sosMarkers = [];      // SOS alerts from sos_alerts table (shown on map in real time)
+        let sosAlerts = [];       // Cached SOS alerts
+        let responderMarkers = [];
+        let responderMarkersMap = new Map(); // Map responder ID to marker for smooth updates
+        let markerClusterGroup;
+        let responderClusterGroup; // Responders in their own cluster so many in one area show as one icon
+        let responderUnclusteredLayer; // When responder cluster is off, responder markers go here
+        let unclusteredLayer;   // When cluster is off, emergency markers go here
+        let sosLayer;           // SOS markers always on this layer (fixed position, no clustering)
+        let clusterViewEnabled = true; // true = clustered, false = individual markers (emergencies)
+        let responderClusterViewEnabled = true; // true = clustered, false = individual (responders)
+        let showEmergenciesLayer = true;
+        let showRespondersLayer = true;
+        let realtimeChannels = [];
+        let mapPollingIntervalId = null; // Fallback refresh when Realtime doesn't fire
+        const MAP_POLL_INTERVAL_MS = 30000; // 30 seconds
+        let allReports = []; // Store all reports
+        let currentFilter = 'active'; // 'all', 'active', 'completed' - default to 'active' to show active emergencies with responders
+        let assignmentsData = []; // Store all active assignments
+        let assignmentLines = []; // Store polylines connecting responders to assignments
+        let assignmentRouteCache = new Map(); // Cache OSRM routes so we do not refetch the same path repeatedly
+        let lastResponderPositionCache = new Map(); // responderId -> { lat, lng } so Individual uses exact same position as Cluster
+        let mapInteractionTimeout = null; // Debounce zoom/pan end
+        let mapIsInteracting = false;     // true while user is zooming/panning – skip responder position updates so markers stay fixed
+        let lastZoomLevel = 18;           // track zoom so we can detect zoom-out and reposition to marker coordinates
+
+        // Get URL parameter
+        function getUrlParameter(name) {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get(name);
+        }
+
+        // Initialize the system when the page loads
+        document.addEventListener('DOMContentLoaded', async function() {
+            try {
+                console.log('🚀 Starting map page initialization...');
+                
+                // Wait a bit to ensure DOM is fully ready
+                await new Promise(resolve => setTimeout(resolve, 100));
+                
+                // Initialize the emergency system
+                await window.emergencySystem.initialize();
+
+                // Check if user is super_user
+                const userRole = window.emergencySystem.user?.user_metadata?.role;
+                if (!window.emergencySystem.user || userRole !== 'super_user') {
+                    if (userRole === 'admin') {
+                        window.location.href = 'map.html';
+                    } else {
+                        window.location.href = 'login.html';
+                    }
+                    return;
+                }
+                
+                // Initialize map
+                initializeMap();
+                
+                // Wait for map to be ready
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                // Load data
+                await loadMapData();
+                updateMapTimestamp();
+                
+                // Setup real-time updates
+                setupRealtimeUpdates();
+                // Polling fallback so map updates even if Realtime is disabled or fails
+                startMapPolling();
+
+                // Check if reportId is in URL
+                const reportId = getUrlParameter('reportId');
+                if (reportId) {
+                    console.log('📍 Report ID found in URL:', reportId);
+                    setTimeout(() => { focusOnReport(reportId); }, 1000);
+                }
+
+                // Check if SOS coordinates are in URL
+                const sosLat   = parseFloat(getUrlParameter('sosLat'));
+                const sosLng   = parseFloat(getUrlParameter('sosLng'));
+                const sosLabel = getUrlParameter('sosLabel') || 'SOS Alert';
+                if (!isNaN(sosLat) && !isNaN(sosLng)) {
+                    setTimeout(() => { focusOnSOS(sosLat, sosLng, sosLabel); }, 1000);
+                }
+                
+                console.log('✅ Map page initialized successfully');
+            } catch (error) {
+                console.error('❌ Error initializing map page:', error);
+            }
+        });
+
+        // LSPU Sta. Cruz Campus — map center (adjusted to center campus buildings)
+        // 5905 Santa Cruz-Poblacion Road, 4009 Santa Cruz, Laguna
+        const LSPU_LAT = 14.2625;
+        const LSPU_LNG = 121.3972;
+
+
+        // Navigate to LSPU campus
+        function goToLSPU() {
+            if (map) {
+                map.flyTo([LSPU_LAT, LSPU_LNG], 18, { duration: 1.2 });
+            }
+        }
+
+        // Update the last-refreshed timestamp in the header
+        function updateMapTimestamp() {
+            const el = document.getElementById('mapLastUpdated');
+            if (el) {
+                el.textContent = new Date().toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            }
+        }
+
+        // Initialize map
+        function initializeMap() {
+            console.log('🗺️ Initializing map...');
+            
+            // Check if Leaflet is loaded
+            if (typeof L === 'undefined') {
+                console.error('❌ Leaflet library not loaded');
+                document.getElementById('map').innerHTML = '<div style="padding: 20px; text-align: center; color: #666;">Map library not loaded. Please refresh the page.</div>';
+                return;
+            }
+            
+            try {
+                map = L.map('map', {
+                    center: [LSPU_LAT, LSPU_LNG],
+                    zoom: 18,
+                    maxBounds: L.latLngBounds(L.latLng(4.2, 115.5), L.latLng(21.5, 127.5)),
+                    maxBoundsViscosity: 1.0
+                });
+                map.setView([LSPU_LAT, LSPU_LNG], 18);
+                lastZoomLevel = 18;
+                console.log('✅ Map created successfully');
+
+                // Add OpenStreetMap tiles (high-detail)
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                    maxZoom: 19
+                }).addTo(map);
+
+                
+                // Emergency reports cluster: click = spiderfy (fan out like second image)
+                markerClusterGroup = L.markerClusterGroup({
+                    chunkedLoading: true,
+                    maxClusterRadius: 100,
+                    spiderfyOnMaxZoom: true,
+                    showCoverageOnHover: false,
+                    zoomToBoundsOnClick: false,
+                    spiderfyDistanceMultiplier: 1.5,
+                    spiderLegPolylineOptions: { weight: 0, opacity: 0 },
+                    iconCreateFunction: function(cluster) {
+                        const childCount = cluster.getChildCount();
+                        let className = 'marker-cluster marker-cluster-';
+                        if (childCount < 10) {
+                            className += 'small';
+                        } else if (childCount < 100) {
+                            className += 'medium';
+                        } else {
+                            className += 'large';
+                        }
+                        return L.divIcon({
+                            html: '<div><span>' + childCount + '</span></div>',
+                            className: className,
+                            iconSize: L.point(40, 40),
+                            iconAnchor: L.point(20, 20)
+                        });
+                    }
+                });
+                
+                map.addLayer(markerClusterGroup);
+                markerClusterGroup.on('spiderfy unspiderfy', function() { setTimeout(updateAssignmentLinePositions, 80); });
+                // When user clicks a cluster (e.g. "9"), show a popup listing emergencies inside it
+                markerClusterGroup.on('clusterclick', function(e) {
+                    const cluster = e.layer;
+                    const childMarkers = cluster.getAllChildMarkers();
+                    const reports = childMarkers.map(function(m) { return m._report; }).filter(Boolean);
+                    if (reports.length === 0) return;
+                    const listHtml = reports.map(function(r) {
+                        const type = (r.type || 'other').toUpperCase();
+                        const status = (r.status || 'pending').toUpperCase();
+                        const time = r.created_at ? new Date(r.created_at).toLocaleString() : 'N/A';
+                        return '<div style="padding:6px 0;border-bottom:1px solid #eee;"><strong>' + type + '</strong> &middot; ' + (r.reporter_name || 'Anonymous') + ' &middot; <span class="badge badge-' + (r.status || 'pending') + '">' + status + '</span><br><small>' + time + '</small><br><a href="#" onclick="event.preventDefault();viewReport(\'' + r.id + '\');return false;" class="btn btn-sm btn-primary" style="margin-top:4px;">View Details</a></div>';
+                    }).join('');
+                    const popupHtml = '<div class="map-popup" style="max-height:320px;overflow-y:auto;"><h4 style="margin:0 0 8px 0;">' + reports.length + ' emergency(ies) in this area</h4>' + listHtml + '</div>';
+                    L.popup({ maxWidth: 320, closeButton: true }).setLatLng(cluster.getLatLng()).setContent(popupHtml).openOn(map);
+                });
+                // Responder cluster: click = spiderfy so overlapping pins fan out (like second image)
+                responderClusterGroup = L.markerClusterGroup({
+                    chunkedLoading: true,
+                    maxClusterRadius: 100,
+                    spiderfyOnMaxZoom: true,
+                    showCoverageOnHover: false,
+                    zoomToBoundsOnClick: false,
+                    spiderfyDistanceMultiplier: 1.5,
+                    spiderLegPolylineOptions: { weight: 0, opacity: 0 },
+                    iconCreateFunction: function(cluster) {
+                        var count = cluster.getChildCount();
+                        var c = 'marker-cluster marker-cluster-';
+                        if (count < 10) c += 'small';
+                        else if (count < 100) c += 'medium';
+                        else c += 'large';
+                        return L.divIcon({
+                            html: '<div class="' + c + '"><span>' + count + '</span></div>',
+                            className: 'responder-cluster',
+                            iconSize: L.point(40, 40),
+                            iconAnchor: L.point(20, 20)
+                        });
+                    }
+                });
+                map.addLayer(responderClusterGroup);
+                responderClusterGroup.on('spiderfy unspiderfy', function() { setTimeout(updateAssignmentLinePositions, 80); });
+                // When user clicks a responder cluster, show a popup listing responders in it (like emergency cluster)
+                responderClusterGroup.on('clusterclick', function(e) {
+                    const cluster = e.layer;
+                    const childMarkers = cluster.getAllChildMarkers();
+                    const responders = childMarkers.map(function(m) { return m._responder; }).filter(Boolean);
+                    if (responders.length === 0) return;
+                    const listHtml = responders.map(function(r) {
+                        const teamLeader = [r.teamName ? 'Team: ' + r.teamName : null, r.leaderName ? 'Leader: ' + r.leaderName : null].filter(Boolean).join(' · ');
+                        return '<div style="padding:6px 0;border-bottom:1px solid #eee;"><strong>' + (r.name || 'Responder') + '</strong> &middot; ' + (r.role || 'Responder') + (teamLeader ? ' &middot; <span style="color:#4b5563;">' + teamLeader + '</span>' : '') + ' &middot; <span style="color:#6b7280;">' + (r.statusText || '') + '</span></div>';
+                    }).join('');
+                    const popupHtml = '<div class="map-popup" style="max-height:320px;overflow-y:auto;"><h4 style="margin:0 0 8px 0;">' + responders.length + ' responder(s) in this area</h4>' + listHtml + '<p style="margin-top:8px;"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="if(window.__lastResponderCluster)window.__lastResponderCluster.spiderfy();">Spiderfy to show pins</button></p></div>';
+                    window.__lastResponderCluster = cluster;
+                    L.popup({ maxWidth: 320, closeButton: true }).setLatLng(cluster.getLatLng()).setContent(popupHtml).openOn(map);
+                });
+                responderUnclusteredLayer = L.layerGroup();
+                map.addLayer(responderUnclusteredLayer);
+                unclusteredLayer = L.layerGroup();
+                map.addLayer(unclusteredLayer);
+                sosLayer = L.layerGroup();  // SOS always at fixed lat/lng (no clustering)
+                map.addLayer(sosLayer);
+                // Keep responder markers fixed during zoom/pan so monitoring is smooth
+                map.on('zoomstart movestart', function() {
+                    mapIsInteracting = true;
+                    if (mapInteractionTimeout) clearTimeout(mapInteractionTimeout);
+                });
+                map.on('zoomend', function() {
+                    lastZoomLevel = map.getZoom();
+                });
+                function restoreResponderPositions() {
+                    if (typeof responderMarkers === 'undefined' || !responderMarkers.length) return;
+                    responderMarkers.forEach(function(m) {
+                        if (!m) return;
+                        var lat = m._creationLat != null ? m._creationLat : (m._trueLatLng ? m._trueLatLng.lat : null);
+                        var lng = m._creationLng != null ? m._creationLng : (m._trueLatLng ? m._trueLatLng.lng : null);
+                        if (lat != null && lng != null) m.setLatLng(fixLatLng(lat, lng));
+                    });
+                }
+                // Keep markers at their last-updated location: no position updates until map has settled (1.2s after zoom/pan/resize)
+                map.on('zoomend moveend', function() {
+                    if (mapInteractionTimeout) clearTimeout(mapInteractionTimeout);
+                    mapInteractionTimeout = setTimeout(function() { mapIsInteracting = false; }, 1200);
+                    restoreResponderPositions();
+                    setTimeout(restoreResponderPositions, 100);
+                });
+                map.on('resize', function() {
+                    mapIsInteracting = true;
+                    if (mapInteractionTimeout) clearTimeout(mapInteractionTimeout);
+                    mapInteractionTimeout = setTimeout(function() { mapIsInteracting = false; }, 1200);
+                    setTimeout(restoreResponderPositions, 150);
+                });
+                window.addEventListener('resize', function() {
+                    mapIsInteracting = true;
+                    if (mapInteractionTimeout) clearTimeout(mapInteractionTimeout);
+                    mapInteractionTimeout = setTimeout(function() { mapIsInteracting = false; }, 1200);
+                    setTimeout(restoreResponderPositions, 150);
+                });
+                
+                console.log('✅ Map tiles and clustering added successfully');
+                    
+            } catch (error) {
+                console.error('❌ Error initializing map:', error);
+                document.getElementById('map').innerHTML = '<div style="padding: 20px; text-align: center; color: #666;">Map failed to load. Error: ' + error.message + '</div>';
+            }
+        }
+
+        // Only show markers with coordinates within Philippines (avoid test/bad data)
+        function isWithinReasonableBounds(lat, lng) {
+            if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) return false;
+            return lat >= 4.5 && lat <= 21.2 && lng >= 116 && lng <= 127;
+        }
+        // Normalize coords so markers stay at exact geographic position at any zoom (Leaflet expects lat, lng; round to avoid float drift)
+        function fixLatLng(lat, lng) {
+            const la = Number(parseFloat(lat).toFixed(6));
+            const ln = Number(parseFloat(lng).toFixed(6));
+            return L.latLng(la, ln);
+        }
+        // When user zooms out, reposition map so markers stay in view at their coordinates
+        function fitMapToMarkerCoordinates() {
+            if (!map) return;
+            var points = [];
+            emergencyMarkers.forEach(function(m) {
+                if (m && m.getLatLng) points.push(m.getLatLng());
+            });
+            responderMarkers.forEach(function(m) {
+                if (m && m.getLatLng) points.push(m.getLatLng());
+            });
+            sosMarkers.forEach(function(m) {
+                if (m && m.getLatLng) points.push(m.getLatLng());
+            });
+            if (points.length === 0) {
+                map.setView([LSPU_LAT, LSPU_LNG], map.getZoom());
+                return;
+            }
+            var bounds = L.latLngBounds(points);
+            try {
+                map.fitBounds(bounds.pad(0.15), { maxZoom: map.getZoom(), animate: true, duration: 0.25 });
+            } catch (e) {
+                map.setView(bounds.getCenter(), map.getZoom(), { animate: true, duration: 0.25 });
+            }
+        }
+
+        // Load map data
+        async function loadMapData() {
+            try {
+                console.log('🔄 Loading map data...');
+                
+                // Load reports, responders, and assignments
+                const [reports, responders] = await Promise.all([
+                    window.emergencySystem.getReports(),
+                    window.emergencySystem.getResponders()
+                ]);
+                
+                // Store all reports
+                allReports = reports || [];
+                
+                console.log('📊 Loaded data:', {
+                    reports: allReports.length,
+                    responders: responders?.length || 0
+                });
+                
+                // Load assignments
+                await loadAssignments();
+                
+                // Apply current filter and update map
+                applyFilter();
+                
+                // Load and show SOS alerts on map (real-time)
+                await loadSOSAlerts();
+                updateMapWithSOSAlerts(sosAlerts);
+                
+                // Update map with responders (this will now show assignment status)
+                updateMapWithResponders(responders || []);
+                
+                // Update UI
+                updateResponseTeams(responders || []);
+                updateSummaryCards(allReports, responders || []);
+                
+                // Keep the map centered on LSPU campus — do NOT auto-fit to markers.
+                // Use the "Fit All" button if you want to see all marker locations.
+                
+                console.log('✅ Map data loaded successfully');
+                
+            } catch (error) {
+                console.error('❌ Error loading map data:', error);
+            }
+        }
+
+        // Load assignments with responder and report information
+        async function loadAssignments() {
+            try {
+                console.log('📋 Loading assignments...');
+                
+                const { data: assignments, error } = await window.emergencySystem.supabase
+                    .from('assignment')
+                    .select(`
+                        id,
+                        status,
+                        assigned_at,
+                        accepted_at,
+                        completed_at,
+                        report_id,
+                        responder_id,
+                        needs_backup,
+                        reports:reports!assignment_report_id_fkey (
+                            id,
+                            type,
+                            message,
+                            location,
+                            status
+                        ),
+                        responder:responder!assignment_responder_id_fkey (
+                            id,
+                            name,
+                            role,
+                            last_location,
+                            is_available,
+                            responder_last_location(latitude, longitude, updated_at)
+                        )
+                    `)
+                    .in('status', ['assigned', 'accepted', 'enroute', 'on_scene']);
+                
+                if (error) throw error;
+                
+                assignmentsData = assignments || [];
+                console.log(`✅ Loaded ${assignmentsData.length} active assignments`);
+                
+                // Ensure assignment-target reports are on the map (icon at end of line), then draw lines
+                if (typeof getFilteredReports === 'function' && typeof updateMapWithReports === 'function') {
+                    updateMapWithReports(getFilteredReports());
+                }
+                await updateAssignmentConnections();
+                
+            } catch (error) {
+                console.error('❌ Error loading assignments:', error);
+            }
+        }
+
+        function getStraightAssignmentLatLngs(responderLocation, reportLocation) {
+            return [
+                [responderLocation.lat, responderLocation.lng],
+                [reportLocation.lat, reportLocation.lng]
+            ];
+        }
+
+        async function getRoadRouteLatLngs(responderLocation, reportLocation) {
+            const key = [
+                responderLocation.lat.toFixed(5),
+                responderLocation.lng.toFixed(5),
+                reportLocation.lat.toFixed(5),
+                reportLocation.lng.toFixed(5)
+            ].join('|');
+            if (assignmentRouteCache.has(key)) return assignmentRouteCache.get(key);
+
+            const url = `https://router.project-osrm.org/route/v1/driving/${responderLocation.lng},${responderLocation.lat};${reportLocation.lng},${reportLocation.lat}?overview=full&geometries=geojson&steps=false`;
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+                const coords = data?.routes?.[0]?.geometry?.coordinates;
+                if (!Array.isArray(coords) || coords.length < 2) return null;
+                const latLngs = coords.map(([lng, lat]) => [lat, lng]);
+                assignmentRouteCache.set(key, latLngs);
+                return latLngs;
+            } catch (error) {
+                console.warn('⚠️ Failed to load road route, using straight line fallback:', error);
+                return null;
+            }
+        }
+
+        // Update assignment connections on map using road routes when available.
+        async function updateAssignmentConnections() {
+            // Remove existing assignment lines
+            assignmentLines.forEach(line => map.removeLayer(line));
+            assignmentLines = [];
+            
+            console.log('🔗 Drawing assignment connections...');
+            
+            for (const assignment of assignmentsData) {
+                if (!assignment.reports || !assignment.responder) continue;
+                
+                const report = assignment.reports;
+                const responder = assignment.responder;
+                
+                // Prefer live marker positions (so lines stay on markers when cluster is spiderfied)
+                const responderMarker = responderMarkersMap.get(responder.id);
+                const reportMarker = typeof emergencyMarkers !== 'undefined' && emergencyMarkers.find(m => m.reportId === report.id);
+                let responderLocation = responderMarker ? responderMarker.getLatLng() : null;
+                let reportLocation = reportMarker ? reportMarker.getLatLng() : null;
+                if (!responderLocation) responderLocation = getResponderLocation(responder);
+                if (!reportLocation) reportLocation = parseResponderLocation(report.location);
+                if (!reportLocation || !responderLocation) continue;
+                
+                // Determine line color and style based on assignment status
+                const statusConfig = {
+                    'assigned': { color: '#f59e0b', dashArray: '10, 5', opacity: 0.6 },    // Amber - dashed
+                    'accepted': { color: '#3b82f6', dashArray: '15, 5', opacity: 0.7 },     // Blue - dashed
+                    'enroute': { color: '#06b6d4', dashArray: '20, 5', opacity: 0.8 },      // Cyan - dashed (moving)
+                    'on_scene': { color: '#2563eb', dashArray: null, opacity: 0.9 }          // Green - solid
+                };
+                
+                const config = statusConfig[assignment.status] || { color: '#6b7280', dashArray: '5, 5', opacity: 0.5 };
+                
+                const polylineOptions = {
+                    color: config.color,
+                    weight: 4,
+                    opacity: config.opacity,
+                    className: 'assignment-connection'
+                };
+                if (config.dashArray) polylineOptions.dashArray = config.dashArray;
+
+                const routeLatLngs = await getRoadRouteLatLngs(responderLocation, reportLocation);
+                
+                const polyline = L.polyline(
+                    routeLatLngs || getStraightAssignmentLatLngs(responderLocation, reportLocation),
+                    polylineOptions
+                ).addTo(map);
+                if (polyline.bringToFront) polyline.bringToFront();
+                
+                // Store marker refs so we can reroute if marker display positions change.
+                if (responderMarker && reportMarker) {
+                    polyline._responderMarker = responderMarker;
+                    polyline._reportMarker = reportMarker;
+                }
+                
+                const statusText = assignment.status.charAt(0).toUpperCase() + assignment.status.slice(1).replace('_', ' ');
+                const assignedTime = assignment.assigned_at ? new Date(assignment.assigned_at).toLocaleString() : 'N/A';
+                polyline.bindPopup(`
+                    <div class="assignment-popup">
+                        <h4>Assignment Connection</h4>
+                        <p><strong>Responder:</strong> ${responder.name}</p>
+                        <p><strong>Emergency:</strong> ${(report.type || 'Unknown').toUpperCase()}</p>
+                        <p><strong>Status:</strong> <span style="color: ${config.color}; font-weight: bold;">${statusText}</span></p>
+                        <p><strong>Assigned:</strong> ${assignedTime}</p>
+                    </div>
+                `);
+                
+                assignmentLines.push(polyline);
+            }
+            
+            console.log(`✅ Created ${assignmentLines.length} assignment connections`);
+        }
+
+        // Update assignment line positions from current marker positions.
+        async function updateAssignmentLinePositions() {
+            for (const line of assignmentLines) {
+                if (line._responderMarker && line._reportMarker) {
+                    const a = line._responderMarker.getLatLng();
+                    const b = line._reportMarker.getLatLng();
+                    const routeLatLngs = await getRoadRouteLatLngs(a, b);
+                    line.setLatLngs(routeLatLngs || getStraightAssignmentLatLngs(a, b));
+                }
+            }
+        }
+
+        // Helper function for time since
+        function getTimeSince(date) {
+            const seconds = Math.floor((new Date() - date) / 1000);
+            if (seconds < 60) return `${seconds} seconds ago`;
+            const minutes = Math.floor(seconds / 60);
+            if (minutes < 60) return `${minutes} minutes ago`;
+            const hours = Math.floor(minutes / 60);
+            if (hours < 24) return `${hours} hours ago`;
+            const days = Math.floor(hours / 24);
+            return `${days} days ago`;
+        }
+
+        // Focus on specific report
+        function focusOnReport(reportId) {
+            try {
+                console.log('📍 Focusing on report:', reportId);
+                
+                // Find the marker for this report
+                const marker = emergencyMarkers.find(m => m.reportId === reportId);
+                
+                if (!marker) {
+                    console.warn('⚠️ Report marker not found:', reportId);
+                    return;
+                }
+                
+                // Fit map to marker with some padding
+                map.fitBounds(marker.getBounds ? marker.getBounds() : [[marker.getLatLng().lat - 0.005, marker.getLatLng().lng - 0.005], [marker.getLatLng().lat + 0.005, marker.getLatLng().lng + 0.005]], {
+                    padding: [50, 50]
+                });
+                
+                // Open popup if it exists
+                if (marker.openPopup) {
+                    marker.openPopup();
+                }
+                
+                console.log('✅ Focused on report successfully');
+                
+            } catch (error) {
+                console.error('❌ Error focusing on report:', error);
+            }
+        }
+
+        // Focus on SOS alert by coordinates (called when ?sosLat/sosLng in URL)
+        let sosMarker = null;
+        function focusOnSOS(lat, lng, label) {
+            try {
+                // Remove any previous SOS marker
+                if (sosMarker) { map.removeLayer(sosMarker); sosMarker = null; }
+
+                // Create a vivid red pulsing SOS icon
+                const sosIcon = L.divIcon({
+                    className: '',
+                    html: `<div style="
+                        position:relative;
+                        width:40px;height:40px;
+                        display:flex;align-items:center;justify-content:center;">
+                        <div style="
+                            position:absolute;
+                            width:40px;height:40px;border-radius:50%;
+                            background:rgba(239,68,68,0.25);
+                            animation:sosPulse 1.4s ease-out infinite;">
+                        </div>
+                        <div style="
+                            width:26px;height:26px;border-radius:50%;
+                            background:#ef4444;border:3px solid white;
+                            box-shadow:0 2px 8px rgba(239,68,68,0.7);
+                            display:flex;align-items:center;justify-content:center;
+                            font-size:0.75rem;font-weight:900;color:white;
+                            z-index:1;position:relative;">
+                            SOS
+                        </div>
+                    </div>`,
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 20],
+                    popupAnchor: [0, -24]
+                });
+
+                sosMarker = L.marker([lat, lng], { icon: sosIcon, zIndexOffset: 9999 })
+                    .addTo(map)
+                    .bindPopup(`
+                        <div style="min-width:200px;">
+                            <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">
+                                <span style="background:#fef2f2;color:#dc2626;font-weight:800;padding:0.2rem 0.6rem;border-radius:9999px;font-size:0.75rem;">🚨 SOS ALERT</span>
+                            </div>
+                            <div style="font-weight:700;color:#0f172a;margin-bottom:0.25rem;">${label}</div>
+                            <div style="font-size:0.8rem;color:#6b7280;">
+                                <i class="bi bi-geo-alt"></i> ${lat.toFixed(6)}, ${lng.toFixed(6)}
+                            </div>
+                            <a href="super-user-sos-alerts.html"
+                               style="display:inline-flex;align-items:center;gap:0.3rem;margin-top:0.6rem;
+                                      padding:0.3rem 0.75rem;background:#ef4444;color:white;
+                                      border-radius:8px;font-size:0.78rem;font-weight:700;text-decoration:none;">
+                                ← Back to SOS Alerts
+                            </a>
+                        </div>
+                    `, { maxWidth: 280 })
+                    .openPopup();
+
+                map.flyTo([lat, lng], 17, { duration: 1.2 });
+
+            } catch (e) { console.error('❌ focusOnSOS error:', e); }
+        }
+
+        // Helper function to filter out false alarm and non-emergency reports (only show real emergencies)
+        function filterEmergencyReports(reports) {
+            return (reports || []).filter(report => {
+                const effectiveType = (report.corrected_type || report.type || '').toLowerCase().trim();
+                return effectiveType !== 'non_emergency' && effectiveType !== 'false_alarm';
+            });
+        }
+
+        // Filter reports based on current filter (only emergency reports).
+        // Reports that are targets of active assignments are always included so the icon appears at the end of assignment lines.
+        function getFilteredReports() {
+            if (!allReports || allReports.length === 0) return [];
+            
+            const emergencyReports = filterEmergencyReports(allReports);
+            let result;
+            switch (currentFilter) {
+                case 'active':
+                    result = emergencyReports.filter(report => {
+                        const status = report.status?.toLowerCase();
+                        return status === 'pending' || 
+                               status === 'processing' || 
+                               status === 'classified' ||
+                               status === 'assigned' ||
+                               status === 'in-progress';
+                    });
+                    break;
+                case 'completed':
+                    result = emergencyReports.filter(report => {
+                        const status = report.status?.toLowerCase();
+                        return status === 'completed' || 
+                               status === 'resolved' ||
+                               status === 'cancelled';
+                    });
+                    break;
+                case 'all':
+                default:
+                    result = emergencyReports;
+            }
+            // Always include reports that are targets of active assignments so the emergency icon is visible at the end of assignment lines
+            const assignmentReportIds = new Set((assignmentsData || []).map(a => a.reports?.id).filter(Boolean));
+            const missing = emergencyReports.filter(r => assignmentReportIds.has(r.id) && !result.some(f => f.id === r.id));
+            return result.length || missing.length ? [...result, ...missing] : result;
+        }
+
+        // Set filter and update display
+        async function setFilter(filter) {
+            currentFilter = filter;
+            
+            // Update button states
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(`filter${filter.charAt(0).toUpperCase() + filter.slice(1)}`).classList.add('active');
+            
+            // Update title
+            const titleEl = document.getElementById('emergenciesTitle');
+            if (filter === 'active') {
+                titleEl.textContent = '🚨 Active Emergencies';
+            } else if (filter === 'completed') {
+                titleEl.textContent = '✅ Completed Emergencies';
+            } else {
+                titleEl.textContent = '🚨 All Emergencies';
+            }
+            
+            // Apply filter (this will also update responders)
+            await applyFilter();
+            
+            // If active filter, ensure responders are visible and fit map
+            if (filter === 'active') {
+                // Force update responders for active filter
+                try {
+                    const responders = await window.emergencySystem.getResponders();
+                    console.log('🔄 Active filter: Force updating responders:', responders?.length || 0);
+                    updateMapWithResponders(responders || []);
+                    await loadAssignments();
+                    
+                    responderMarkers.forEach(marker => {
+                        if (!marker) return;
+                        if (responderClusterViewEnabled && responderClusterGroup && !responderClusterGroup.hasLayer(marker)) {
+                            if (responderUnclusteredLayer && responderUnclusteredLayer.hasLayer(marker)) {
+                                responderUnclusteredLayer.removeLayer(marker);
+                            }
+                            responderClusterGroup.addLayer(marker);
+                        } else if (!responderClusterViewEnabled && responderUnclusteredLayer && !responderUnclusteredLayer.hasLayer(marker)) {
+                            if (responderClusterGroup && responderClusterGroup.hasLayer(marker)) {
+                                responderClusterGroup.removeLayer(marker);
+                            }
+                            responderUnclusteredLayer.addLayer(marker);
+                        }
+                    });
+                } catch (error) {
+                    console.warn('Could not update responders for active filter:', error);
+                }
+            }
+            
+            // Update summary cards with current filter
+            try {
+                const responders = await window.emergencySystem.getResponders();
+                updateSummaryCards(allReports, responders || []);
+            } catch (error) {
+                console.warn('Could not update responders for summary:', error);
+                updateSummaryCards(allReports, []);
+            }
+        }
+
+        // Apply current filter to map and list
+        async function applyFilter() {
+            const filteredReports = getFilteredReports();
+            
+            // IMPORTANT: Update responders FIRST before updating emergency markers
+            // This ensures responders are always visible regardless of filter
+            try {
+                const responders = await window.emergencySystem.getResponders();
+                console.log(`🔄 applyFilter: Updating ${responders?.length || 0} responders for filter: ${currentFilter}`);
+                updateMapWithResponders(responders || []);
+            } catch (error) {
+                console.warn('Could not update responders for filter:', error);
+            }
+            
+            // Then update emergency markers
+            updateMapWithReports(filteredReports);
+            updateActiveEmergencies(filteredReports);
+            
+            // Reload assignments to show connections
+            try {
+                await loadAssignments();
+            } catch (error) {
+                console.warn('Could not reload assignments:', error);
+            }
+        }
+
+        // Update map with reports
+        function updateMapWithReports(reports) {
+            // Check if map is ready
+            if (!map || !markerClusterGroup) {
+                console.warn('⚠️ Map or cluster group not ready, skipping marker updates');
+                return;
+            }
+            
+            // Clear existing emergency markers from cluster group and unclustered layer
+            emergencyMarkers.forEach(marker => {
+                if (markerClusterGroup.hasLayer(marker)) markerClusterGroup.removeLayer(marker);
+                if (unclusteredLayer && unclusteredLayer.hasLayer(marker)) unclusteredLayer.removeLayer(marker);
+            });
+            emergencyMarkers = [];
+            
+            console.log(`🗺️ Adding emergency markers for ${reports.length} reports (filter: ${currentFilter})`);
+            
+            if (reports.length === 0) {
+                console.warn('⚠️ No reports to display on map');
+                return;
+            }
+            
+            reports.forEach((report, index) => {
+                let lat, lng;
+                
+                // Try different location data formats
+                if (report.location) {
+                    if (typeof report.location === 'string') {
+                        try {
+                            const locationData = JSON.parse(report.location);
+                            lat = parseFloat(locationData.latitude || locationData.lat);
+                            lng = parseFloat(locationData.longitude || locationData.lng);
+                        } catch (e) {
+                            console.warn(`⚠️ Failed to parse location string for report ${report.id}:`, report.location, e);
+                        }
+                    } else if (typeof report.location === 'object') {
+                        lat = parseFloat(report.location.latitude || report.location.lat);
+                        lng = parseFloat(report.location.longitude || report.location.lng);
+                    }
+                }
+                
+                // Validate coordinates and skip if outside Philippines (only real locations)
+                if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                    console.warn(`⚠️ Skipping report ${report.id} - invalid or missing coordinates.`);
+                    return;
+                }
+                if (!isWithinReasonableBounds(lat, lng)) {
+                    console.warn(`⚠️ Skipping report ${report.id} - coordinates outside Philippines (${lat}, ${lng}). Only real locations are shown.`);
+                    return;
+                }
+                
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    // Create custom icon based on status and type
+                    const statusInfo = getStatusInfo(report.status);
+                    
+                    const icon = L.divIcon({
+                        className: `emergency-marker ${statusInfo.className}`,
+                        html: `<div class="emergency-marker-icon ${statusInfo.className}" style="background: ${statusInfo.color}; color: white; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">${getEmergencyIcon(report.type)}</div>`,
+                        iconSize: [30, 30],
+                        iconAnchor: [15, 15]
+                    });
+                    
+                    const marker = L.marker(fixLatLng(lat, lng), { icon, zIndexOffset: 1500, riseOnHover: true });
+                    marker.reportId = report.id;
+                    marker._report = { id: report.id, type: report.type, status: report.status, reporter_name: report.reporter_name, message: report.message, created_at: report.created_at };
+                    
+                    // Create popup content
+                    const popupContent = `
+                        <div class="map-popup">
+                            <h4>${(report.type || 'other').toUpperCase()} Emergency</h4>
+                            <p><strong>Reporter:</strong> ${report.reporter_name || 'Anonymous'}</p>
+                            <p><strong>Status:</strong> <span class="badge badge-${report.status || 'pending'}">${(report.status || 'pending').toUpperCase()}</span></p>
+                            <p><strong>Priority:</strong> ${getPriorityText(report.priority || 4)}</p>
+                            <p><strong>Message:</strong> ${report.message || 'No message'}</p>
+                            <p><strong>Time:</strong> ${report.created_at ? new Date(report.created_at).toLocaleString() : 'N/A'}</p>
+                            ${report.responder_id || report.responder_name ? `<p><strong>Assigned to:</strong> ${report.responder_name || 'Unknown Responder'}</p>` : ''}
+                            <div class="popup-actions">
+                                <button onclick="viewReport('${report.id}')" class="btn btn-sm btn-primary">View Details</button>
+                            </div>
+                        </div>
+                    `;
+                    
+                    marker.bindPopup(popupContent, { offset: [0, -12], autoPan: true, autoPanPadding: [20, 20], closeButton: true });
+                    (function(m) {
+                        var open = m.openPopup.bind(m);
+                        m.openPopup = function() {
+                            var p = m.getPopup();
+                            if (p) p.setLatLng(m.getLatLng());
+                            open();
+                        };
+                    })(marker);
+                    emergencyMarkers.push(marker);
+                    if (clusterViewEnabled) {
+                        markerClusterGroup.addLayer(marker);
+                    } else {
+                        unclusteredLayer.addLayer(marker);
+                    }
+                }
+            });
+            
+            console.log(`🗺️ Total emergency markers added: ${emergencyMarkers.length}`);
+        }
+
+        // Load SOS alerts from sos_alerts table (real-time on map)
+        async function loadSOSAlerts() {
+            try {
+                const { data: alerts, error } = await window.emergencySystem.supabase
+                    .from('sos_alerts')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+                if (error) {
+                    console.warn('⚠️ Failed to load SOS alerts:', error.message);
+                    sosAlerts = [];
+                    return;
+                }
+                sosAlerts = alerts || [];
+                console.log('🚨 Loaded SOS alerts:', sosAlerts.length);
+            } catch (e) {
+                console.warn('⚠️ loadSOSAlerts error:', e);
+                sosAlerts = [];
+            }
+        }
+
+        // Add SOS markers to the map (only active SOS). Always on sosLayer so position stays fixed when zooming (no clustering).
+        // Count and map use the same list so "Active SOS" card and map always match.
+        function updateMapWithSOSAlerts(alerts) {
+            if (!map || !sosLayer) return;
+            const raw = alerts || sosAlerts || [];
+            const list = raw.filter(a => String(a.status || '').toLowerCase().trim() === 'active');
+            // Clear all SOS markers first so 0 active = no SOS on map
+            sosMarkers.forEach(m => { sosLayer.removeLayer(m); });
+            sosMarkers = [];
+            list.forEach((alert) => {
+                const lat = parseFloat(alert.latitude);
+                const lng = parseFloat(alert.longitude);
+                if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
+                if (!isWithinReasonableBounds(lat, lng)) return;
+                const status = (alert.status || 'active').toLowerCase();
+                const sosIcon = L.divIcon({
+                    className: '',
+                    html: `<div style="position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center;">
+                        <div style="position:absolute;width:40px;height:40px;border-radius:50%;background:rgba(239,68,68,0.25);animation:sosPulse 1.4s ease-out infinite;"></div>
+                        <div style="width:26px;height:26px;border-radius:50%;background:#ef4444;border:3px solid white;box-shadow:0 2px 8px rgba(239,68,68,0.7);display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:900;color:white;z-index:1;position:relative;">SOS</div>
+                    </div>`,
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 20],
+                    popupAnchor: [0, -24]
+                });
+                const label = alert.reporter_name || 'SOS Alert';
+                const locationText = alert.location_address || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+                const marker = L.marker(fixLatLng(lat, lng), { icon: sosIcon, zIndexOffset: 9998 });
+                marker.sosAlertId = alert.id;
+                marker.bindPopup(`
+                    <div style="min-width:200px;">
+                        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">
+                            <span style="background:#fef2f2;color:#dc2626;font-weight:800;padding:0.2rem 0.6rem;border-radius:9999px;font-size:0.75rem;">🚨 SOS ALERT</span>
+                            <span style="font-size:0.7rem;color:#6b7280;">${status}</span>
+                        </div>
+                        <div style="font-weight:700;color:#0f172a;margin-bottom:0.25rem;">${label}</div>
+                        <div style="font-size:0.8rem;color:#6b7280;"><i class="bi bi-geo-alt"></i> ${locationText}</div>
+                        <div style="font-size:0.75rem;color:#9ca3af;margin-top:0.25rem;">${alert.created_at ? new Date(alert.created_at).toLocaleString() : ''}</div>
+                        <a href="super-user-sos-alerts.html" style="display:inline-flex;align-items:center;gap:0.3rem;margin-top:0.6rem;padding:0.3rem 0.75rem;background:#ef4444;color:white;border-radius:8px;font-size:0.78rem;font-weight:700;text-decoration:none;">View SOS Alerts</a>
+                    </div>
+                `, { maxWidth: 280 });
+                sosMarkers.push(marker);
+                sosLayer.addLayer(marker);
+            });
+            // Keep Active SOS count in sync with what is actually on the map
+            const totalSOSEl = document.getElementById('activeSOSCount');
+            if (totalSOSEl) totalSOSEl.textContent = list.length;
+            console.log('🚨 SOS markers on map:', sosMarkers.length, '(active count:', list.length, ')');
+        }
+
+        // Helper: get responder position from DB (prefer responder_last_location for consistent map display)
+        function getResponderLocation(responder) {
+            const rll = responder.responder_last_location;
+            const row = Array.isArray(rll) ? rll[0] : rll;
+            if (row && typeof row.latitude === 'number' && typeof row.longitude === 'number') {
+                return { lat: row.latitude, lng: row.longitude };
+            }
+            return parseResponderLocation(responder.last_location);
+        }
+
+        // Helper function to parse responder location (handles GeoJSON and regular formats)
+        function parseResponderLocation(location) {
+            let lat, lng;
+            
+            if (!location) {
+                console.warn('⚠️ parseResponderLocation: No location provided');
+                return null;
+            }
+            
+            // Log the location format for debugging
+            console.log('🔍 Parsing location:', typeof location, location);
+            
+            if (typeof location === 'string') {
+                try {
+                    const locationData = JSON.parse(location);
+                    // Check if it's GeoJSON format
+                    if (locationData.type === 'Point' && locationData.coordinates && Array.isArray(locationData.coordinates)) {
+                        // GeoJSON: [longitude, latitude]
+                        lng = parseFloat(locationData.coordinates[0]);
+                        lat = parseFloat(locationData.coordinates[1]);
+                        console.log('✅ Parsed GeoJSON string format:', { lat, lng });
+                    } else if (locationData.coordinates && Array.isArray(locationData.coordinates)) {
+                        // Alternative GeoJSON format
+                        lng = parseFloat(locationData.coordinates[0]);
+                        lat = parseFloat(locationData.coordinates[1]);
+                        console.log('✅ Parsed alternative GeoJSON string format:', { lat, lng });
+                    } else {
+                        // Regular JSON format
+                        lat = parseFloat(locationData.latitude || locationData.lat);
+                        lng = parseFloat(locationData.longitude || locationData.lng);
+                        console.log('✅ Parsed regular JSON string format:', { lat, lng });
+                    }
+                } catch (e) {
+                    console.error('❌ Failed to parse location string:', e, location);
+                    return null;
+                }
+            } else if (typeof location === 'object' && location !== null) {
+                // Check if it's GeoJSON format
+                if (location.type === 'Point' && location.coordinates && Array.isArray(location.coordinates)) {
+                    // GeoJSON: [longitude, latitude]
+                    lng = parseFloat(location.coordinates[0]);
+                    lat = parseFloat(location.coordinates[1]);
+                    console.log('✅ Parsed GeoJSON object format:', { lat, lng });
+                } else if (location.coordinates && Array.isArray(location.coordinates) && location.coordinates.length >= 2) {
+                    // Alternative GeoJSON format without type
+                    lng = parseFloat(location.coordinates[0]);
+                    lat = parseFloat(location.coordinates[1]);
+                    console.log('✅ Parsed alternative GeoJSON object format:', { lat, lng });
+                } else if (location.latitude !== undefined || location.lat !== undefined) {
+                    // Regular object format
+                    lat = parseFloat(location.latitude || location.lat);
+                    lng = parseFloat(location.longitude || location.lng);
+                    console.log('✅ Parsed regular object format:', { lat, lng });
+                } else {
+                    console.warn('⚠️ Unknown location object format:', location);
+                    return null;
+                }
+            } else {
+                console.warn('⚠️ Unsupported location type:', typeof location, location);
+                return null;
+            }
+            
+            // Validate coordinates
+            if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                console.error('❌ Invalid coordinates:', { lat, lng });
+                return null;
+            }
+            
+            console.log('✅ Successfully parsed location:', { lat, lng });
+            return { lat, lng };
+        }
+
+        // Update map with responders – one marker per responder (deduplicate by id)
+        function updateMapWithResponders(responders) {
+            const byId = new Map();
+            (responders || []).forEach(r => {
+                if (r && r.id && !byId.has(r.id)) byId.set(r.id, r);
+            });
+            const uniqueResponders = Array.from(byId.values());
+            console.log(`👮 Updating responder markers for ${uniqueResponders.length} responders (current filter: ${currentFilter})`);
+            
+            if (uniqueResponders.length === 0) {
+                console.warn('⚠️ No responders to display!');
+                return;
+            }
+            
+            uniqueResponders.forEach((responder, index) => {
+                const responderId = responder.id;
+                console.log(`🔍 Processing responder: ${responder.name || responder.id}`, responder);
+                console.log(`📍 Responder last_location:`, responder.last_location);
+                
+                const existingMarker = responderMarkersMap.get(responderId);
+                // Prefer cached position (from when marker was created) so Individual matches Cluster; never overwrite from marker in cluster.
+                const cacheKey = String(responderId);
+                let location = lastResponderPositionCache.get(cacheKey);
+                if (!location) location = getResponderLocation(responder);
+                
+                if (!location) {
+                    console.warn(`⚠️ Skipping responder ${responder.name || responder.id} - invalid or missing coordinates. Location data:`, responder.last_location);
+                    return;
+                }
+                if (!isWithinReasonableBounds(location.lat, location.lng)) {
+                    console.warn(`⚠️ Skipping responder ${responder.name || responder.id} - coordinates outside Philippines (not a real location).`);
+                    return;
+                }
+                
+                console.log(`✅ Responder ${responder.name || responder.id} has valid location:`, location);
+                // Only set cache when creating a new marker so cache stays the creation position.
+                if (!existingMarker) lastResponderPositionCache.set(cacheKey, { lat: location.lat, lng: location.lng });
+                
+                // Find active assignment for this responder
+                const activeAssignment = assignmentsData.find(a => 
+                    a.responder_id === responder.id && 
+                    ['assigned', 'accepted', 'enroute', 'on_scene'].includes(a.status)
+                );
+                
+                // Determine icon based on assignment status
+                let iconColor = '#2563eb'; // Green for available
+                let iconEmoji = '👮';
+                let statusText = 'Available';
+                
+                if (activeAssignment) {
+                    const statusConfig = {
+                        'assigned': { color: '#f59e0b', emoji: '📋', text: 'Assigned' },
+                        'accepted': { color: '#3b82f6', emoji: '✅', text: 'Accepted' },
+                        'enroute': { color: '#06b6d4', emoji: '🚑', text: 'En Route' },
+                        'on_scene': { color: '#2563eb', emoji: '🚨', text: 'On Scene' }
+                    };
+                    
+                    const config = statusConfig[activeAssignment.status] || { color: '#6b7280', emoji: '👮', text: 'Active' };
+                    iconColor = config.color;
+                    iconEmoji = config.emoji;
+                    statusText = config.text;
+                } else if (!responder.is_available) {
+                    iconColor = '#6b7280'; // Gray for unavailable
+                    statusText = 'Unavailable';
+                }
+                const needsHelp = responder.needs_assistance === true || (activeAssignment && activeAssignment.needs_backup === true);
+                if (needsHelp) {
+                    iconColor = '#ea580c';  // Orange – distinct from red SOS and blue responder
+                    iconEmoji = '🛟';       // Life buoy / needs backup icon
+                    statusText = 'Needs backup';
+                }
+                
+                if (existingMarker) {
+                    existingMarker._responder = { id: responderId, name: responder.name || 'Responder', role: responder.role || 'Responder', statusText };
+                    // Realtime: update marker position from latest API/responder_last_location
+                    const freshLocation = getResponderLocation(responder);
+                    if (freshLocation && isWithinReasonableBounds(freshLocation.lat, freshLocation.lng)) {
+                        existingMarker.setLatLng(fixLatLng(freshLocation.lat, freshLocation.lng));
+                        existingMarker._trueLatLng = fixLatLng(freshLocation.lat, freshLocation.lng);
+                        existingMarker._creationLat = freshLocation.lat;
+                        existingMarker._creationLng = freshLocation.lng;
+                        lastResponderPositionCache.set(cacheKey, { lat: freshLocation.lat, lng: freshLocation.lng });
+                    }
+
+                    // Update icon if assignment status or needsHelp changed
+                    const statusKey = (activeAssignment?.status || 'none') + (needsHelp ? '-help' : '');
+                    if (existingMarker.assignmentStatus !== statusKey) {
+                        const newIcon = L.divIcon({
+                            className: 'responder-marker',
+                            html: `<div class="responder-icon" style="background: ${iconColor};">${iconEmoji}</div>`,
+                            iconSize: [30, 30],
+                            iconAnchor: [15, 15]
+                        });
+                        existingMarker.setIcon(newIcon);
+                        existingMarker.assignmentStatus = statusKey;
+                    }
+                    
+                    // Ensure marker is brought to front (only if method exists)
+                    if (existingMarker && typeof existingMarker.bringToFront === 'function') {
+                        try {
+                            existingMarker.bringToFront();
+                        } catch (e) {
+                            console.warn('Could not bring marker to front:', e);
+                        }
+                    }
+                    
+                    // Update popup content with latest info including assignment
+                    const teamName = responder.team_name || null;
+                    const leaderName = (responder.leader && responder.leader.name) ? responder.leader.name : null;
+                    let popupContent = `
+                        <div class="map-popup">
+                            <h4>${responder.name}</h4>
+                            <p><strong>Role:</strong> ${responder.role || 'Responder'}</p>
+                            ${teamName ? `<p><strong>Team:</strong> ${teamName}</p>` : ''}
+                            ${leaderName ? `<p><strong>Leader:</strong> ${leaderName}</p>` : ''}
+                            <p><strong>Status:</strong> <span style="color: ${iconColor}; font-weight: bold;">${statusText}</span></p>
+                            ${needsHelp ? '<p><strong style="color: #ea580c;">🛟 NEEDS BACKUP / ASSISTANCE</strong></p>' : ''}
+                            <p><strong>Available:</strong> ${responder.is_available ? 'Yes' : 'No'}</p>
+                            <p><strong>Last Update:</strong> ${responder.updated_at ? new Date(responder.updated_at).toLocaleTimeString() : 'Just now'}</p>
+                    `;
+                    
+                    if (activeAssignment) {
+                        const report = activeAssignment.reports;
+                        const assignedTime = activeAssignment.assigned_at ? 
+                            new Date(activeAssignment.assigned_at).toLocaleString() : 'N/A';
+                        const timeSince = activeAssignment.assigned_at ? 
+                            getTimeSince(new Date(activeAssignment.assigned_at)) : '';
+                        
+                        popupContent += `
+                            <hr style="margin: 10px 0; border: 1px solid #e5e7eb;">
+                            <h5 style="margin: 10px 0 5px 0; color: ${iconColor};">Current Assignment</h5>
+                            <p><strong>Emergency:</strong> ${(report.type || 'Unknown').toUpperCase()}</p>
+                            <p><strong>Assignment Status:</strong> <span style="color: ${iconColor};">${statusText}</span></p>
+                            <p><strong>Assigned:</strong> ${assignedTime}</p>
+                            ${timeSince ? `<p><strong>Time Since:</strong> ${timeSince}</p>` : ''}
+                        `;
+                    }
+                    
+                    popupContent += `</div>`;
+                    existingMarker.setPopupContent(popupContent);
+                    if (!existingMarker._popupPositionPatched) {
+                        existingMarker._popupPositionPatched = true;
+                        var m = existingMarker;
+                        var open = m.openPopup.bind(m);
+                        m.openPopup = function() {
+                            var p = m.getPopup();
+                            if (p) p.setLatLng(m.getLatLng());
+                            open();
+                        };
+                    }
+                    
+                } else {
+                    // Phase 1: like emergency reports – always use true coordinates (no jitter). Markers stay in place on zoom.
+                    const icon = L.divIcon({
+                        className: 'responder-marker',
+                        html: `<div class="responder-icon" style="background: ${iconColor};">${iconEmoji}</div>`,
+                        iconSize: [30, 30],
+                        iconAnchor: [15, 15]
+                    });
+
+                    var initialLatLng = fixLatLng(location.lat, location.lng);
+                    const marker = L.marker(initialLatLng, { 
+                        icon,
+                        zIndexOffset: 1000,
+                        riseOnHover: true
+                    });
+                    
+                    if (responderClusterViewEnabled && responderClusterGroup) {
+                        responderClusterGroup.addLayer(marker);
+                    } else if (responderUnclusteredLayer) {
+                        responderUnclusteredLayer.addLayer(marker);
+                    }
+                    
+                    marker._trueLatLng = initialLatLng;
+                    marker._creationLat = location.lat;
+                    marker._creationLng = location.lng;
+                    const teamName = responder.team_name || null;
+                    const leaderName = (responder.leader && responder.leader.name) ? responder.leader.name : null;
+                    marker._responder = { id: responderId, name: responder.name || 'Responder', role: responder.role || 'Responder', statusText, teamName, leaderName };
+                    marker.responderId = responderId;
+                    marker.assignmentStatus = (activeAssignment?.status || 'none') + (needsHelp ? '-help' : '');
+                    
+                    let popupContent = `
+                        <div class="map-popup">
+                            <h4>${responder.name}</h4>
+                            <p><strong>Role:</strong> ${responder.role || 'Responder'}</p>
+                            ${teamName ? `<p><strong>Team:</strong> ${teamName}</p>` : ''}
+                            ${leaderName ? `<p><strong>Leader:</strong> ${leaderName}</p>` : ''}
+                            <p><strong>Status:</strong> <span style="color: ${iconColor}; font-weight: bold;">${statusText}</span></p>
+                            ${needsHelp ? '<p><strong style="color: #ea580c;">🛟 NEEDS BACKUP / ASSISTANCE</strong></p>' : ''}
+                            <p><strong>Available:</strong> ${responder.is_available ? 'Yes' : 'No'}</p>
+                            <p><strong>Last Update:</strong> ${responder.updated_at ? new Date(responder.updated_at).toLocaleTimeString() : 'Just now'}</p>
+                    `;
+                    
+                    if (activeAssignment) {
+                        const report = activeAssignment.reports;
+                        const assignedTime = activeAssignment.assigned_at ? 
+                            new Date(activeAssignment.assigned_at).toLocaleString() : 'N/A';
+                        const timeSince = activeAssignment.assigned_at ? 
+                            getTimeSince(new Date(activeAssignment.assigned_at)) : '';
+                        
+                        popupContent += `
+                            <hr style="margin: 10px 0; border: 1px solid #e5e7eb;">
+                            <h5 style="margin: 10px 0 5px 0; color: ${iconColor};">Current Assignment</h5>
+                            <p><strong>Emergency:</strong> ${(report.type || 'Unknown').toUpperCase()}</p>
+                            <p><strong>Assignment Status:</strong> <span style="color: ${iconColor};">${statusText}</span></p>
+                            <p><strong>Assigned:</strong> ${assignedTime}</p>
+                            ${timeSince ? `<p><strong>Time Since:</strong> ${timeSince}</p>` : ''}
+                        `;
+                    }
+                    
+                    popupContent += `</div>`;
+                    
+                    marker.bindPopup(popupContent, { offset: [0, -12], autoPan: true, autoPanPadding: [20, 20], closeButton: true });
+                    (function(m) {
+                        var open = m.openPopup.bind(m);
+                        m.openPopup = function() {
+                            var p = m.getPopup();
+                            if (p) p.setLatLng(m.getLatLng());
+                            open();
+                        };
+                    })(marker);
+                    
+                    // Store in both array and map
+                    responderMarkers.push(marker);
+                    responderMarkersMap.set(responderId, marker);
+                    
+                    console.log(`✅ Added new responder marker: ${responder.name || responderId}`);
+                }
+            });
+            
+            // Remove markers for responders that are no longer in the list
+            const currentResponderIds = new Set(uniqueResponders.map(r => r.id));
+            responderMarkersMap.forEach((marker, responderId) => {
+                if (!currentResponderIds.has(responderId)) {
+                    if (responderClusterGroup && responderClusterGroup.hasLayer(marker)) {
+                        responderClusterGroup.removeLayer(marker);
+                    }
+                    if (responderUnclusteredLayer && responderUnclusteredLayer.hasLayer(marker)) {
+                        responderUnclusteredLayer.removeLayer(marker);
+                    }
+                    responderMarkersMap.delete(responderId);
+                    const index = responderMarkers.findIndex(m => m.responderId === responderId);
+                    if (index > -1) {
+                        responderMarkers.splice(index, 1);
+                    }
+                    console.log(`🗑️ Removed responder marker: ${responderId}`);
+                } else {
+                    if (!marker) return;
+                    if (responderClusterViewEnabled && responderClusterGroup && !responderClusterGroup.hasLayer(marker)) {
+                        if (responderUnclusteredLayer && responderUnclusteredLayer.hasLayer(marker)) {
+                            responderUnclusteredLayer.removeLayer(marker);
+                        }
+                        responderClusterGroup.addLayer(marker);
+                    } else if (!responderClusterViewEnabled && responderUnclusteredLayer && !responderUnclusteredLayer.hasLayer(marker)) {
+                        if (responderClusterGroup && responderClusterGroup.hasLayer(marker)) {
+                            responderClusterGroup.removeLayer(marker);
+                        }
+                        responderUnclusteredLayer.addLayer(marker);
+                    }
+                }
+            });
+            
+            console.log(`👮 Total responder markers: ${responderMarkers.length} (filter: ${currentFilter})`);
+            
+            // Debug: Verify all responder markers are on the map (cluster or unclustered)
+            let markersOnMap = 0;
+            responderMarkers.forEach((marker, index) => {
+                const onCluster = marker && responderClusterGroup && responderClusterGroup.hasLayer(marker);
+                const onUnclustered = marker && responderUnclusteredLayer && responderUnclusteredLayer.hasLayer(marker);
+                if (onCluster || onUnclustered) {
+                    markersOnMap++;
+                } else {
+                    console.error(`❌ Responder marker ${index} is NOT on map!`);
+                }
+            });
+            console.log(`👮 Responder markers actually on map: ${markersOnMap}/${responderMarkers.length}`);
+        }
+
+        // Update active emergencies
+        function updateActiveEmergencies(reports) {
+            // Filter out non-emergency reports first
+            const emergencyReports = filterEmergencyReports(allReports);
+            const filteredReports = reports || [];
+            
+            // Count active emergencies from emergency reports only (not just filtered)
+            const activeCount = emergencyReports.filter(report => {
+                const status = report.status?.toLowerCase();
+                return status === 'pending' || 
+                       status === 'processing' || 
+                       status === 'classified' ||
+                       status === 'assigned' ||
+                       status === 'in-progress';
+            }).length;
+            
+            // Count completed emergencies from emergency reports only
+            const completedCount = emergencyReports.filter(report => {
+                const status = report.status?.toLowerCase();
+                return status === 'completed' || 
+                       status === 'resolved' ||
+                       status === 'cancelled';
+            }).length;
+            
+            // Update badge based on filter
+            let badgeText = activeCount;
+            if (currentFilter === 'completed') {
+                badgeText = completedCount;
+            } else if (currentFilter === 'all') {
+                badgeText = filteredReports.length;
+            }
+            document.getElementById('activeCount').textContent = badgeText;
+            
+            const container = document.getElementById('activeEmergencies');
+            if (filteredReports.length === 0) {
+                let message = 'No emergencies found';
+                if (currentFilter === 'active') {
+                    message = 'No active emergencies';
+                } else if (currentFilter === 'completed') {
+                    message = 'No completed emergencies';
+                }
+                container.innerHTML = `<p class="text-muted">${message}</p>`;
+                return;
+            }
+            
+            // Show filtered reports, highlight active ones
+            container.innerHTML = filteredReports.map((report, index) => {
+                const status = report.status?.toLowerCase();
+                const isActive = status === 'pending' || 
+                                status === 'processing' || 
+                                status === 'classified' ||
+                                status === 'assigned' ||
+                                status === 'in-progress';
+                
+                // Get location address for display
+                let locationText = 'Location detected';
+                if (report.location) {
+                    if (typeof report.location === 'string') {
+                        try {
+                            const locationData = JSON.parse(report.location);
+                            locationText = locationData.address || locationData.formatted_address || 'Location detected';
+                        } catch (e) {
+                            locationText = 'Location detected';
+                        }
+                    } else if (report.location.address) {
+                        locationText = report.location.address;
+                    } else if (report.location.formatted_address) {
+                        locationText = report.location.formatted_address;
+                    }
+                }
+                
+                return `
+                    <div class="emergency-item ${isActive ? 'active-emergency' : ''}" onclick="focusOnReport('${report.id}')">
+                        <div class="emergency-icon">${getEmergencyIcon(report.type)}</div>
+                        <div class="emergency-details">
+                            <h4>${(report.type || 'other').toUpperCase()}</h4>
+                            <p>${locationText}</p>
+                            <span class="badge badge-${report.status || 'pending'}">${(report.status || 'pending').toUpperCase()}</span>
+                            ${report.responder_id ? `<small class="assigned-info">Assigned to: ${report.responder_name || 'Responder'}</small>` : ''}
+                            <small class="report-time">${report.created_at ? new Date(report.created_at).toLocaleString() : 'N/A'}</small>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Update response teams
+        function updateResponseTeams(responders) {
+            const activeResponders = responders.filter(responder => responder.is_available);
+            
+            document.getElementById('teamCount').textContent = activeResponders.length;
+            
+            const container = document.getElementById('responseTeams');
+            if (activeResponders.length === 0) {
+                container.innerHTML = '<p class="text-muted">No active responders</p>';
+                return;
+            }
+            
+            const leaderName = (r) => (r.leader && r.leader.name) ? r.leader.name : (r.leader_name || null);
+            container.innerHTML = activeResponders.map(responder => {
+                const teamName = responder.team_name || null;
+                const leader = leaderName(responder);
+                return `
+                <div class="team-item">
+                    <div class="team-avatar">
+                        <i class="bi bi-person-badge"></i>
+                    </div>
+                    <div class="team-details">
+                        <h4>${responder.name || 'Unknown'}</h4>
+                        <p>${responder.role || 'Responder'}${teamName ? ` · ${teamName}` : ''}</p>
+                        ${leader ? `<p class="team-leader"><small><strong>Leader:</strong> ${leader}</small></p>` : ''}
+                        <span class="badge badge-${responder.status || 'available'}">${(responder.status || 'available').toUpperCase()}</span>
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        // Update summary cards
+        function updateSummaryCards(reports, responders) {
+            // Filter out non-emergency reports - only count actual emergencies
+            const emergencyReports = filterEmergencyReports(reports);
+            const totalReports = emergencyReports.length;
+            const activeReports = emergencyReports.filter(report => {
+                const status = report.status?.toLowerCase();
+                return status === 'pending' || 
+                       status === 'processing' || 
+                       status === 'classified' ||
+                       status === 'assigned' ||
+                       status === 'in-progress';
+            }).length;
+            const completedReports = emergencyReports.filter(report => {
+                const status = report.status?.toLowerCase();
+                return status === 'completed' || 
+                       status === 'resolved' ||
+                       status === 'cancelled';
+            }).length;
+            
+            // Update total emergencies card to show active/completed breakdown
+            const totalEmergenciesEl = document.getElementById('totalEmergencies');
+            if (currentFilter === 'active') {
+                totalEmergenciesEl.textContent = activeReports;
+            } else if (currentFilter === 'completed') {
+                totalEmergenciesEl.textContent = completedReports;
+            } else {
+                totalEmergenciesEl.textContent = totalReports;
+            }
+            
+            document.getElementById('totalResponders').textContent = responders.filter(r => r.is_available).length;
+
+            // Active SOS count (from sos_alerts with status = active)
+            const activeSOS = (sosAlerts || []).filter(a => (a.status || '').toLowerCase() === 'active').length;
+            const totalSOSEl = document.getElementById('activeSOSCount');
+            if (totalSOSEl) totalSOSEl.textContent = activeSOS;
+        }
+
+        // Utility functions
+        function getEmergencyIcon(type) {
+            const icons = {
+                fire: '🔥',
+                flood: '🌊',
+                accident: '🚗',
+                medical: '🏥',
+                earthquake: '🌍',
+                storm: '⛈️',
+                false_alarm: '🚫',
+                other: '⚠️'
+            };
+            return icons[type || 'other'] || '⚠️';
+        }
+
+        function getPriorityText(priority) {
+            const priorities = {
+                1: 'Critical',
+                2: 'High',
+                3: 'Medium',
+                4: 'Low'
+            };
+            return priorities[priority] || 'Low';
+        }
+
+        function getStatusInfo(status) {
+            const statusMap = {
+                'pending': { className: 'status-pending', color: '#f59e0b' },
+                'processing': { className: 'status-processing', color: '#3b82f6' },
+                'classified': { className: 'status-classified', color: '#f97316' },
+                'assigned': { className: 'status-assigned', color: '#8b5cf6' },
+                'in-progress': { className: 'status-in-progress', color: '#06b6d4' },
+                'completed': { className: 'status-completed', color: '#2563eb' },
+                'cancelled': { className: 'status-cancelled', color: '#6b7280' }
+            };
+            return statusMap[status] || { className: 'status-pending', color: '#f59e0b' };
+        }
+
+        // Action functions for popup buttons
+        let currentReportDetailsId = null;
+
+        function viewReport(reportId) {
+            openReportDetailsModal(reportId);
+        }
+
+        function escapeHtml(text) {
+            const str = text == null ? '' : String(text);
+            return str.replace(/[&<>"']/g, (ch) => {
+                switch (ch) {
+                    case '&': return '&amp;';
+                    case '<': return '&lt;';
+                    case '>': return '&gt;';
+                    case '"': return '&quot;';
+                    case "'": return '&#39;';
+                    default: return ch;
+                }
+            });
+        }
+
+        function closeReportDetailsModal() {
+            const modal = document.getElementById('reportDetailsModal');
+            if (modal) modal.classList.add('hidden');
+            currentReportDetailsId = null;
+        }
+
+        async function openReportDetailsModal(reportId) {
+            currentReportDetailsId = reportId;
+
+            const modal = document.getElementById('reportDetailsModal');
+            const body = document.getElementById('reportDetailsBody');
+            const title = document.getElementById('reportDetailsTitle');
+            const subtitle = document.getElementById('reportDetailsSubtitle');
+            const loadingEl = document.getElementById('reportDetailsLoading');
+            const vrBody = document.getElementById('vrBody');
+            if (!modal || !body || !title || !subtitle || !loadingEl || !vrBody) return;
+
+            title.textContent = 'Report #' + String(reportId).substring(0, 8).toUpperCase();
+            subtitle.textContent = 'Emergency Report - Super User View';
+
+            loadingEl.style.display = 'flex';
+            vrBody.style.display = 'none';
+
+            modal.classList.remove('hidden');
+
+            function formatReportDate(dateString) {
+                if (!dateString) return 'N/A';
+                const d = new Date(dateString);
+                if (isNaN(d.getTime())) return 'N/A';
+                return d.toLocaleString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            }
+
+            function getLocationText(report) {
+                if (!report || !report.location) return 'Location not specified';
+                const loc = report.location;
+                if (typeof loc === 'string') {
+                    try {
+                        const l = JSON.parse(loc);
+                        return l.address || l.formatted_address || 'Location detected';
+                    } catch (_) {
+                        return loc;
+                    }
+                }
+                return loc.address || loc.formatted_address || 'Location detected';
+            }
+
+            try {
+                const report = await window.emergencySystem.getReportById(reportId);
+                if (!report) {
+                    vrBody.innerHTML = '<div style="padding:1.5rem;"><p style="margin:0;color:#6b7280;">Report not found.</p></div>';
+                    return;
+                }
+
+                // Enrich reporter info (email/phone/etc.) if possible
+                if (report.reporter_uid) {
+                    try {
+                        const { data } = await window.emergencySystem.supabase.functions.invoke('get-users', { body: {} });
+                        if (data?.users) {
+                            const u = data.users.find(x => (x.user_id || x.id) === report.reporter_uid);
+                            if (u) {
+                                report.reporter_email = u.email || '';
+                                report.reporter_student_number = u.student_number || u.studentNumber || '';
+                                report.reporter_phone = u.phone || u.contactNumber || '';
+                                report.reporter_full_name = u.name || u.full_name || report.reporter_name || '';
+                            }
+                        }
+                    } catch (_) {}
+                }
+
+                const createdAt = report.created_at ? formatReportDate(report.created_at) : 'N/A';
+                const updatedAt = report.last_update ? formatReportDate(report.last_update) : 'Never updated';
+
+                let classification = report.corrected_description || report.ai_description || '';
+                if (classification && typeof classification === 'string' && classification.includes('-')) {
+                    const parts = classification.split('-').map(p => p.trim());
+                    if (parts.length > 1) classification = parts.slice(1).join('-').trim();
+                }
+                if (!classification) {
+                    const msg = (report.message || '').trim();
+                    const isGenericSource = /emergency\s+reported\s+from\s+mobile\s+app/i.test(msg);
+                    const alreadyClassified = (report.status || '').toLowerCase() === 'classified' && (report.type || '').length > 0;
+                    if (isGenericSource) {
+                        const t = report.type || '';
+                        if (alreadyClassified && t) {
+                            classification = t.charAt(0).toUpperCase() + t.slice(1).replace(/_/g, ' ') + ' Emergency';
+                        } else {
+                            classification = t ? (t.charAt(0).toUpperCase() + t.slice(1).replace(/_/g, ' ') + ' (pending)') : 'Pending classification';
+                        }
+                    } else {
+                        classification = msg || 'Not specified';
+                        if (classification.length > 50) classification = classification.substring(0, 50) + '...';
+                    }
+                }
+
+                const rName = report.reporter_full_name || report.reporter_name || 'Anonymous';
+                const rEmail = report.reporter_email || report.email || report.gmail || 'Not provided';
+                const rStuNo = report.reporter_student_number || report.student_number || 'Not provided';
+                const rPhone = report.reporter_phone || report.phone || report.contactNumber || 'Not provided';
+
+                // image
+                let imageUrl = report.image_url || report.photo_url || report.image || report.image_path || null;
+                if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
+                    try {
+                        const p = window.emergencySystem?.supabase?.storage?.from('reports-images')?.getPublicUrl(imageUrl);
+                        if (p?.data?.publicUrl) imageUrl = p.data.publicUrl;
+                    } catch (_) {}
+                }
+                const imgHtml = imageUrl
+                    ? `<img src="${escapeHtml(imageUrl)}" alt="Report image" style="width:100%;max-width:280px;height:180px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;">`
+                    : `<div style="width:100%;max-width:280px;height:120px;background:#f3f4f6;border:2px dashed #d1d5db;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:0.85rem;">No image uploaded</div>`;
+
+                // assignments (assignment info + responder note)
+                let assignedText = 'Not assigned';
+                let needsBackupInModal = false;
+                let responderNote = '';
+                let backupStatusModal = '—';
+                const responders = await window.emergencySystem.getResponders();
+                try {
+                    const statusesForDisplay = ['assigned', 'accepted', 'enroute', 'on_scene', 'resolved'];
+                    const { data: asgn } = await window.emergencySystem.supabase
+                        .from('assignment')
+                        .select('responder_id,status,needs_backup,notes,role')
+                        .eq('report_id', reportId)
+                        .in('status', statusesForDisplay);
+
+                    if (asgn && asgn.length > 0) {
+                        assignedText = asgn.map(a => {
+                            const r = (responders || []).find(x => x.id === a.responder_id);
+                            return r?.name || `Responder ${(a.responder_id || '').substring(0, 8)}`;
+                        }).join(', ');
+                        needsBackupInModal = asgn.some(a => a.needs_backup === true);
+                        const withNotes = asgn.filter(a => a.notes && String(a.notes).trim());
+                        if (withNotes.length) responderNote = withNotes.map(a => String(a.notes).trim()).join('\n\n');
+
+                        const backupAsgn = asgn.filter(a => a.role === 'backup');
+                        if (backupAsgn.some(a => a.status === 'resolved')) backupStatusModal = 'Success';
+                        else if (backupAsgn.length) backupStatusModal = 'Assigned';
+                        else if (needsBackupInModal) backupStatusModal = 'Needs backup';
+                    } else if (report.needs_backup) {
+                        backupStatusModal = 'Needs backup';
+                    }
+                } catch (_) {
+                    assignedText = report.responder_name || 'Not assigned';
+                }
+
+                const typeIcons = { fire: '🔥', flood: '🌊', accident: '🚗', medical: '🏥', earthquake: '🌍', storm: '⛈️', false_alarm: '🚫', other: '⚠️' };
+                const typeLabels = { false_alarm: 'False Alarm', non_emergency: 'Non-Emergency' };
+                const t = report.type || 'other';
+                const typeBadge = `<span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.3rem 0.75rem;border-radius:8px;font-weight:600;font-size:0.85rem;background:#eff6ff;color:#1d4ed8;">${typeIcons[t] || '⚠️'} ${(typeLabels[t] || t.toUpperCase().replace(/_/g, ' '))}</span>`;
+
+                const statusColors = {
+                    pending: '#fef3c7|#d97706',
+                    processing: '#dbeafe|#2563eb',
+                    classified: '#fed7aa|#ea580c',
+                    assigned: '#e0e7ff|#7c3aed',
+                    'in-progress': '#93c5fd|#1d4ed8',
+                    in_progress: '#93c5fd|#1d4ed8',
+                    completed: '#d1fae5|#047857',
+                    cancelled: '#f3f4f6|#6b7280'
+                };
+                const sc = (statusColors[report.status] || '#f3f4f6|#6b7280').split('|');
+                const statusBadge = `<span style="padding:0.25rem 0.75rem;border-radius:20px;font-size:0.78rem;font-weight:600;text-transform:uppercase;background:${sc[0]};color:${sc[1]};">${escapeHtml((report.status || 'unknown').toUpperCase())}</span>`;
+
+                const pColors = { 1: '#fee2e2|#dc2626', 2: '#fef3c7|#d97706', 3: '#dbeafe|#2563eb', 4: '#f3f4f6|#6b7280' };
+                const pc = (pColors[report.priority || 4] || '#f3f4f6|#6b7280').split('|');
+                const pLabels = { 1: 'Critical', 2: 'High', 3: 'Medium', 4: 'Low' };
+                const priorityBadge = `<span style="padding:0.25rem 0.75rem;border-radius:20px;font-size:0.78rem;font-weight:600;background:${pc[0]};color:${pc[1]};">${escapeHtml(pLabels[report.priority || 4] || 'Low')}</span>`;
+
+                const locationText = getLocationText(report);
+                const severity = report.severity || 'LOW';
+                const description = report.message || 'No description provided';
+
+                const aiHtml = report.ai_analysis ? `
+                    <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                        <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;">
+                            <i class="bi bi-robot" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">AI Analysis</strong>
+                        </div>
+                        <div style="padding:1rem;display:grid;gap:0.6rem;">
+                            <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                <span style="font-weight:600;font-size:0.85rem;color:#374151;">Analysis</span>
+                                <span style="font-size:0.85rem;color:#374151;max-width:60%;text-align:right;white-space:pre-wrap;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;">${escapeHtml(report.ai_analysis)}</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                <span style="font-weight:600;font-size:0.85rem;color:#374151;">Confidence</span>
+                                <span style="font-size:0.85rem;color:#374151;">${Math.round(((report.ai_confidence ?? report.confidence ?? 0)) * 100)}%</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;padding:0.4rem 0;">
+                                <span style="font-weight:600;font-size:0.85rem;color:#374151;">Model</span>
+                                <span style="font-size:0.85rem;color:#374151;">${escapeHtml(report.ai_model || (report.ai_ensemble_results ? 'Ensemble classifier' : 'Classifier') || 'Unknown')}</span>
+                            </div>
+                        </div>
+                    </div>
+                ` : '<div></div>';
+
+                const reportUrl = `super-user-view-report.html?id=${encodeURIComponent(reportId)}`;
+
+                vrBody.innerHTML = `
+                    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1rem;">
+                        <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                            <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;">
+                                <i class="bi bi-exclamation-triangle" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">Emergency Information</strong>
+                            </div>
+                            <div style="padding:1rem;display:grid;gap:0.6rem;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Type</span><div>${typeBadge}</div>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Classification</span><div style="text-align:right;font-size:0.85rem;max-width:55%;">${escapeHtml(classification)}</div>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Status</span><div>${statusBadge}</div>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Priority</span><div>${priorityBadge}</div>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Severity</span><span style="font-size:0.85rem;">${escapeHtml(severity)}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                            <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;">
+                                <i class="bi bi-person" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">Reporter Information</strong>
+                            </div>
+                            <div style="padding:1rem;display:grid;gap:0.6rem;">
+                                <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Name</span><span style="font-size:0.85rem;color:#374151;">${escapeHtml(rName)}</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Email</span><span style="font-size:0.85rem;color:#374151;word-break:break-all;max-width:60%;text-align:right;">${escapeHtml(rEmail)}</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Student No.</span><span style="font-size:0.85rem;color:#374151;">${escapeHtml(rStuNo)}</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;padding:0.4rem 0;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Contact</span><span style="font-size:0.85rem;color:#374151;">${escapeHtml(rPhone)}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                            <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;">
+                                <i class="bi bi-geo-alt" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">Location &amp; Description</strong>
+                            </div>
+                            <div style="padding:1rem;display:grid;gap:0.6rem;">
+                                <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Location</span>
+                                    <span style="font-size:0.85rem;text-align:right;max-width:60%;color:#374151;">${escapeHtml(locationText)}</span>
+                                </div>
+                                <div style="padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <div style="font-weight:600;font-size:0.85rem;color:#374151;margin-bottom:0.3rem;">Description</div>
+                                    <div style="font-size:0.85rem;color:#374151;white-space:pre-wrap;">${escapeHtml(description)}</div>
+                                </div>
+                                <div style="padding:0.4rem 0;">${imgHtml}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.5rem;">
+                        <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                            <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;">
+                                <i class="bi bi-person-badge" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">Assignment Information</strong>
+                            </div>
+                            <div style="padding:1rem;display:grid;gap:0.6rem;">
+                                <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Assigned Responder</span>
+                                    <span style="font-size:0.85rem;color:${assignedText !== 'Not assigned' ? '#1d4ed8' : '#6b7280'};text-align:right;max-width:55%;">${escapeHtml(assignedText)}</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Assignment ID</span>
+                                    <span style="font-size:0.85rem;color:#374151;">${escapeHtml(String(report.assignment_id || 'Not assigned'))}</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Backup status</span>
+                                    <span style="font-size:0.85rem;font-weight:600;color:${backupStatusModal === 'Success' ? '#16a34a' : backupStatusModal === 'Assigned' ? '#2563eb' : backupStatusModal === 'Needs backup' ? '#dc2626' : '#6b7280'};">${escapeHtml(backupStatusModal)}</span>
+                                </div>
+                                ${needsBackupInModal ? '<div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid #fef2f2;background:#fef2f2;margin:0 -1rem;padding:0.5rem 1rem;"><span style="font-weight:700;font-size:0.85rem;color:#dc2626;">🆘 Needs backup</span><span style="font-size:0.85rem;font-weight:600;color:#dc2626;">Yes - assign backup from below</span></div>' : ''}
+                                <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;">
+                                    <span style="font-weight:600;font-size:0.85rem;color:#374151;">Response Time</span>
+                                    <span style="font-size:0.85rem;color:#374151;">${escapeHtml(String(report.response_time || 'Not specified'))}</span>
+                                </div>
+                                ${responderNote ? `<div style="padding:0.5rem 0 0;border-top:1px solid #f3f4f6;"><div style="font-weight:600;font-size:0.85rem;color:#374151;margin-bottom:0.35rem;"><i class="bi bi-chat-left-text"></i> Responder note</div><div style="font-size:0.85rem;color:#374151;background:#f9fafb;padding:0.6rem;border-radius:6px;white-space:pre-wrap;">${escapeHtml(responderNote)}</div></div>` : ''}
+                            </div>
+                        </div>
+                        <div style="border:1px solid #e5e7eb;border-radius:0.5rem;overflow:hidden;">
+                            <div style="background:#f9fafb;padding:0.75rem 1rem;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:0.5rem;">
+                                <i class="bi bi-clock-history" style="color:#1d4ed8;"></i><strong style="font-size:0.9rem;">Timestamps</strong>
+                            </div>
+                            <div style="padding:1rem;display:grid;gap:0.6rem;">
+                                <div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f3f4f6;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Created At</span><span style="font-size:0.85rem;color:#374151;">${escapeHtml(createdAt)}</span></div>
+                                <div style="display:flex;justify-content:space-between;padding:0.4rem 0;"><span style="font-weight:600;font-size:0.85rem;color:#374151;">Last Updated</span><span style="font-size:0.85rem;color:#374151;">${escapeHtml(updatedAt)}</span></div>
+                            </div>
+                        </div>
+                        ${aiHtml}
+                    </div>
+                    <div style="display:flex;gap:1rem;padding-top:1rem;border-top:1px solid #e5e7eb;flex-wrap:wrap;">
+                        <button onclick="window.location.href='${escapeHtml(reportUrl)}'; closeReportDetailsModal();" class="btn btn-success btn-sm"><i class="bi bi-person-plus"></i> Assign Responder</button>
+                        <button onclick="window.location.href='${escapeHtml(reportUrl)}'; closeReportDetailsModal();" class="btn btn-sm" style="background:#0d9488;color:white;border:none;cursor:pointer;"><i class="bi bi-shield-plus"></i> Assign Backup</button>
+                        <button onclick="window.location.href='${escapeHtml(reportUrl)}'; closeReportDetailsModal();" class="btn btn-warning btn-sm"><i class="bi bi-pencil-square"></i> Correct Classification</button>
+                        <button onclick="window.location.href='${escapeHtml(reportUrl)}'; closeReportDetailsModal();" class="btn btn-sm" style="background:#3b82f6;color:white;border:none;cursor:pointer;"><i class="bi bi-pencil"></i> Edit Report</button>
+                        <button onclick="closeReportDetailsModal()" class="btn btn-secondary btn-sm"><i class="bi bi-x-lg"></i> Close</button>
+                    </div>
+                `;
+
+                loadingEl.style.display = 'none';
+                vrBody.style.display = 'block';
+            } catch (e) {
+                console.error('openReportDetailsModal error:', e);
+                vrBody.innerHTML = '<div style="padding:1.5rem;"><p style="margin:0;color:#dc2626;">Failed to load report details.</p></div>';
+                loadingEl.style.display = 'none';
+                vrBody.style.display = 'block';
+            }
+        }
+
+        // Focus on a specific report on the map (called from emergency list)
+        function focusOnReport(reportId) {
+            const marker = emergencyMarkers.find(m => m.reportId === reportId);
+            
+            if (marker) {
+                map.setView(marker.getLatLng(), 15);
+                marker.openPopup();
+            } else {
+                console.warn(`⚠️ Marker not found for report ID: ${reportId}`);
+            }
+        }
+
+        // Layer visibility — show/hide emergencies and response teams layers
+        function toggleLayer(layer) {
+            if (layer === 'emergencies') {
+                showEmergenciesLayer = !showEmergenciesLayer;
+                const btn = document.getElementById('layerEmergencies');
+                if (btn) {
+                    btn.classList.toggle('active', showEmergenciesLayer);
+                    btn.title = showEmergenciesLayer ? 'Hide emergency markers' : 'Show emergency markers';
+                }
+            } else if (layer === 'responders') {
+                showRespondersLayer = !showRespondersLayer;
+                const btn = document.getElementById('layerResponders');
+                if (btn) {
+                    btn.classList.toggle('active', showRespondersLayer);
+                    btn.title = showRespondersLayer ? 'Hide response team markers' : 'Show response team markers';
+                }
+            }
+            applyLayerVisibility();
+        }
+        function applyLayerVisibility() {
+            if (!map || !markerClusterGroup || !responderClusterGroup || !unclusteredLayer) return;
+            if (showEmergenciesLayer) {
+                if (!map.hasLayer(markerClusterGroup)) map.addLayer(markerClusterGroup);
+                if (!map.hasLayer(unclusteredLayer)) map.addLayer(unclusteredLayer);
+            } else {
+                if (map.hasLayer(markerClusterGroup)) map.removeLayer(markerClusterGroup);
+                if (map.hasLayer(unclusteredLayer)) map.removeLayer(unclusteredLayer);
+            }
+            if (showRespondersLayer) {
+                if (responderClusterViewEnabled) {
+                    if (responderUnclusteredLayer && map.hasLayer(responderUnclusteredLayer)) map.removeLayer(responderUnclusteredLayer);
+                    if (!map.hasLayer(responderClusterGroup)) map.addLayer(responderClusterGroup);
+                } else {
+                    if (map.hasLayer(responderClusterGroup)) map.removeLayer(responderClusterGroup);
+                    if (responderUnclusteredLayer && !map.hasLayer(responderUnclusteredLayer)) map.addLayer(responderUnclusteredLayer);
+                }
+            } else {
+                if (map.hasLayer(responderClusterGroup)) map.removeLayer(responderClusterGroup);
+                if (responderUnclusteredLayer && map.hasLayer(responderUnclusteredLayer)) map.removeLayer(responderUnclusteredLayer);
+            }
+            assignmentLines.forEach(function(line) {
+                if (showEmergenciesLayer && showRespondersLayer) {
+                    if (!map.hasLayer(line)) map.addLayer(line);
+                } else {
+                    if (map.hasLayer(line)) map.removeLayer(line);
+                }
+            });
+        }
+
+        // Map control functions — toggle between clustered and individual markers (Leaflet.markercluster has no disableClustering, so we switch layers)
+        function toggleClusterView() {
+            const button = document.getElementById('clusterToggle');
+            if (!unclusteredLayer) return;
+            clusterViewEnabled = !clusterViewEnabled;
+            if (clusterViewEnabled) {
+                // Switch to cluster view: move emergency markers from unclustered to cluster group (SOS stay on sosLayer)
+                emergencyMarkers.forEach(marker => {
+                    if (unclusteredLayer.hasLayer(marker)) {
+                        unclusteredLayer.removeLayer(marker);
+                        markerClusterGroup.addLayer(marker);
+                    }
+                });
+                button.innerHTML = '<i class="bi bi-layers-fill"></i> Cluster emergency';
+                button.style.background = '#f3f4f6';
+                button.style.color = '#374151';
+                button.style.border = '1.5px solid #e5e7eb';
+            } else {
+                // Switch to individual view: move emergency markers from cluster to unclustered (SOS stay on sosLayer)
+                emergencyMarkers.forEach(marker => {
+                    if (markerClusterGroup.hasLayer(marker)) {
+                        markerClusterGroup.removeLayer(marker);
+                        unclusteredLayer.addLayer(marker);
+                    }
+                });
+                button.innerHTML = '<i class="bi bi-eye"></i> Individual';
+                button.style.background = 'linear-gradient(135deg,#2563eb,#1d4ed8)';
+                button.style.color = 'white';
+                button.style.border = '1.5px solid #1d4ed8';
+            }
+        }
+
+        // Toggle responder cluster — re-build all responder markers from API so Individual uses same data/path as Cluster.
+        let responderClusterToggleInProgress = false;
+        async function toggleResponderClusterView() {
+            const button = document.getElementById('responderClusterToggle');
+            if (!responderUnclusteredLayer || !responderClusterGroup || !map) return;
+            if (responderClusterToggleInProgress) return;
+            responderClusterToggleInProgress = true;
+            if (button) { button.disabled = true; button.style.opacity = '0.7'; }
+            responderClusterViewEnabled = !responderClusterViewEnabled;
+            if (!responderClusterViewEnabled) {
+                responderMarkers.forEach(function(m) {
+                    if (!m || m.responderId == null) return;
+                    var key = String(m.responderId);
+                    var lat = m._creationLat != null ? m._creationLat : (m._trueLatLng && m._trueLatLng.lat != null ? m._trueLatLng.lat : null);
+                    var lng = m._creationLng != null ? m._creationLng : (m._trueLatLng && m._trueLatLng.lng != null ? m._trueLatLng.lng : null);
+                    if (lat != null && lng != null) lastResponderPositionCache.set(key, { lat: lat, lng: lng });
+                });
+            }
+            function clearAllResponderMarkers() {
+                responderMarkers.forEach(function(m) {
+                    if (responderClusterGroup.hasLayer(m)) responderClusterGroup.removeLayer(m);
+                    else if (responderUnclusteredLayer.hasLayer(m)) responderUnclusteredLayer.removeLayer(m);
+                });
+                responderMarkers = [];
+                responderMarkersMap.clear();
+            }
+            clearAllResponderMarkers();
+            try {
+                const responders = await window.emergencySystem.getResponders();
+                updateMapWithResponders(responders || []);
+                await updateAssignmentConnections();
+            } catch (e) {
+                console.error('toggleResponderClusterView:', e);
+            } finally {
+                responderClusterToggleInProgress = false;
+                if (button) { button.disabled = false; button.style.opacity = ''; }
+            }
+            if (responderClusterViewEnabled) {
+                button.innerHTML = '<i class="bi bi-people-fill"></i> Cluster responders';
+                button.title = 'Show response team markers individually';
+                button.style.background = '#f3f4f6';
+                button.style.color = '#374151';
+                button.style.border = '1.5px solid #e5e7eb';
+            } else {
+                button.innerHTML = '<i class="bi bi-person-lines-fill"></i> Individual';
+                button.title = 'Cluster response team markers';
+                button.style.background = 'linear-gradient(135deg,#2563eb,#1d4ed8)';
+                button.style.color = 'white';
+                button.style.border = '1.5px solid #1d4ed8';
+            }
+            // Sync layer on the map so newly-created unclustered/cluster markers appear immediately.
+            applyLayerVisibility();
+        }
+
+        function fitAllMarkers() {
+            const all = [];
+            emergencyMarkers.forEach(function(m) {
+                if (m && m.getLatLng) all.push(m);
+            });
+            responderMarkers.forEach(function(m) {
+                if (m && m.getLatLng) all.push(m);
+            });
+            sosMarkers.forEach(function(m) {
+                if (m && m.getLatLng) all.push(m);
+            });
+            if (all.length > 0) {
+                const group = new L.featureGroup(all);
+                map.fitBounds(group.getBounds().pad(0.15));
+            } else {
+                map.setView([LSPU_LAT, LSPU_LNG], 18);
+            }
+        }
+
+        // Fit map to show active emergencies and responders
+        function fitToActiveEmergenciesAndResponders() {
+            const allMarkers = [];
+            
+            console.log('🔍 fitToActiveEmergenciesAndResponders called');
+            console.log(`  Emergency markers: ${emergencyMarkers.length}`);
+            console.log(`  Responder markers: ${responderMarkers.length}`);
+            
+            // Add active emergency markers (only those currently visible based on filter)
+            emergencyMarkers.forEach(marker => {
+                if (marker && marker.getLatLng) {
+                    allMarkers.push(marker);
+                }
+            });
+            
+            // Always add all responder markers for bounds (they may be in cluster or unclustered layer)
+            responderMarkers.forEach(marker => {
+                if (marker && marker.getLatLng) {
+                    allMarkers.push(marker);
+                }
+            });
+            
+            console.log(`  Total markers to fit: ${allMarkers.length}`);
+            
+            if (allMarkers.length > 0) {
+                const group = new L.featureGroup(allMarkers);
+                const bounds = group.getBounds();
+                
+                // Only fit if we have valid bounds
+                if (bounds.isValid()) {
+                    map.fitBounds(bounds.pad(0.2), {
+                        maxZoom: 16 // Don't zoom in too much
+                    });
+                    console.log(`✅ Map fitted to ${emergencyMarkers.length} active emergencies and ${responderMarkers.length} responders`);
+                } else {
+                    console.warn('⚠️ Invalid bounds, trying fallback');
+                    // Fallback: fit to all emergency markers
+                    if (emergencyMarkers.length > 0) {
+                        const emergencyGroup = new L.featureGroup(emergencyMarkers);
+                        map.fitBounds(emergencyGroup.getBounds().pad(0.2));
+                    } else if (responderMarkers.length > 0) {
+                        // If no emergencies but we have responders, fit to responders
+                        const responderGroup = new L.featureGroup(responderMarkers);
+                        map.fitBounds(responderGroup.getBounds().pad(0.2));
+                        console.log('✅ Fitted to responders only');
+                    }
+                }
+            } else {
+                // If no markers, keep default view (LSPU coordinates)
+                console.log('ℹ️ No active emergencies or responders to fit map to');
+            }
+        }
+
+        function refreshMap() {
+            var btn = document.getElementById('refreshMapBtn');
+            var icon = document.getElementById('refreshMapIcon');
+            var label = document.getElementById('refreshMapLabel');
+            if (btn) btn.disabled = true;
+            if (icon) { icon.className = 'bi bi-hourglass-split'; icon.style.animation = 'spin 0.8s linear infinite'; }
+            if (label) label.textContent = 'Refreshing…';
+
+            loadMapData()
+                .then(function() {
+                    updateMapTimestamp();
+                    if (icon) { icon.className = 'bi bi-check-lg'; icon.style.animation = ''; }
+                    if (label) label.textContent = 'Updated';
+                    if (btn) btn.disabled = false;
+                    setTimeout(function() {
+                        if (icon) icon.className = 'bi bi-arrow-clockwise';
+                        if (label) label.textContent = 'Refresh';
+                    }, 2000);
+                })
+                .catch(function(err) {
+                    console.error('Refresh failed:', err);
+                    if (icon) { icon.className = 'bi bi-arrow-clockwise'; icon.style.animation = ''; }
+                    if (label) label.textContent = 'Refresh';
+                    if (btn) btn.disabled = false;
+                });
+        }
+
+        // Setup real-time updates
+        function setupRealtimeUpdates() {
+            try {
+                console.log('🔄 Setting up real-time updates...');
+                
+                // Subscribe to reports table changes
+                const reportsChannel = window.emergencySystem.supabase
+                    .channel('map-reports-updates')
+                    .on('postgres_changes', {
+                        event: 'INSERT',
+                        schema: 'public',
+                        table: 'reports'
+                    }, async (payload) => {
+                        console.log('📥 New report created:', payload.new);
+                        allReports = await window.emergencySystem.getReports();
+                        await applyFilter();
+                        const responders = await window.emergencySystem.getResponders();
+                        updateSummaryCards(allReports || [], responders || []);
+                        updateMapTimestamp();
+                    })
+                    .on('postgres_changes', {
+                        event: 'UPDATE',
+                        schema: 'public',
+                        table: 'reports'
+                    }, async (payload) => {
+                        console.log('📝 Report updated:', payload.new);
+                        allReports = await window.emergencySystem.getReports();
+                        await applyFilter();
+                        const responders = await window.emergencySystem.getResponders();
+                        updateSummaryCards(allReports || [], responders || []);
+                        updateMapTimestamp();
+                    })
+                    .on('postgres_changes', {
+                        event: 'DELETE',
+                        schema: 'public',
+                        table: 'reports'
+                    }, async (payload) => {
+                        console.log('🗑️ Report deleted:', payload.old);
+                        const marker = emergencyMarkers.find(m => m.reportId === payload.old.id);
+                        if (marker) {
+                            if (markerClusterGroup.hasLayer(marker)) markerClusterGroup.removeLayer(marker);
+                            if (unclusteredLayer && unclusteredLayer.hasLayer(marker)) unclusteredLayer.removeLayer(marker);
+                            emergencyMarkers = emergencyMarkers.filter(m => m.reportId !== payload.old.id);
+                        }
+                        allReports = await window.emergencySystem.getReports();
+                        await applyFilter();
+                        const responders = await window.emergencySystem.getResponders();
+                        updateSummaryCards(allReports || [], responders || []);
+                        updateMapTimestamp();
+                    })
+                    .subscribe((status) => {
+                        if (status === 'SUBSCRIBED') {
+                            console.log('✅ Subscribed to reports updates');
+                        } else if (status === 'CHANNEL_ERROR') {
+                            console.error('❌ Error subscribing to reports updates');
+                        }
+                    });
+                
+                realtimeChannels.push(reportsChannel);
+                
+                // Subscribe to responders table changes
+                const respondersChannel = window.emergencySystem.supabase
+                    .channel('map-responders-updates')
+                    .on('postgres_changes', {
+                        event: 'UPDATE',
+                        schema: 'public',
+                        table: 'responder'
+                    }, async (payload) => {
+                        console.log('👮 Responder updated:', payload.new.id);
+                        
+                        // Check if this is a location update
+                        if (payload.new.last_location) {
+                            // Get updated responder data (no self-join to avoid PGRST200)
+                            const { data: updatedResponder, error } = await window.emergencySystem.supabase
+                                .from('responder')
+                                .select('*')
+                                .eq('id', payload.new.id)
+                                .single();
+                            
+                            if (!error && updatedResponder) {
+                                let leaderName = null;
+                                if (updatedResponder.leader_id) {
+                                    const { data: leader } = await window.emergencySystem.supabase
+                                        .from('responder')
+                                        .select('name')
+                                        .eq('id', updatedResponder.leader_id)
+                                        .single();
+                                    if (leader) leaderName = leader.name;
+                                }
+                                const marker = responderMarkersMap.get(updatedResponder.id);
+                                if (marker) {
+                                    // Phase 1: no live position updates – do not update _trueLatLng so Individual stays in sync with Cluster.
+                                    const teamName = updatedResponder.team_name || null;
+                                    const popupContent = `
+                                        <div class="map-popup">
+                                            <h4>${updatedResponder.name}</h4>
+                                            <p><strong>Role:</strong> ${updatedResponder.role || 'Responder'}</p>
+                                            ${teamName ? `<p><strong>Team:</strong> ${teamName}</p>` : ''}
+                                            ${leaderName ? `<p><strong>Leader:</strong> ${leaderName}</p>` : ''}
+                                            <p><strong>Status:</strong> ${updatedResponder.status || 'active'}</p>
+                                            <p><strong>Available:</strong> ${updatedResponder.is_available ? 'Yes' : 'No'}</p>
+                                            <p><strong>Last Update:</strong> ${new Date().toLocaleTimeString()}</p>
+                                        </div>
+                                    `;
+                                    marker.setPopupContent(popupContent);
+                                } else {
+                                    const responders = await window.emergencySystem.getResponders();
+                                    updateMapWithResponders(responders || []);
+                                }
+                            }
+                            
+                            // Update team list
+                            const responders = await window.emergencySystem.getResponders();
+                            updateResponseTeams(responders || []);
+                        } else {
+                            // Handle other updates (availability, status, etc.)
+                            const responders = await window.emergencySystem.getResponders();
+                            updateMapWithResponders(responders || []); // This will update popup content
+                            updateResponseTeams(responders || []);
+                            const reports = await window.emergencySystem.getReports();
+                            updateSummaryCards(reports || [], responders || []);
+                        }
+                    })
+                    .on('postgres_changes', {
+                        event: 'INSERT',
+                        schema: 'public',
+                        table: 'responder'
+                    }, async (payload) => {
+                        console.log('👮 New responder added:', payload.new);
+                        const responders = await window.emergencySystem.getResponders();
+                        updateMapWithResponders(responders || []);
+                        updateResponseTeams(responders || []);
+                        const reports = await window.emergencySystem.getReports();
+                        updateSummaryCards(reports || [], responders || []);
+                    })
+                    .subscribe((status) => {
+                        if (status === 'SUBSCRIBED') {
+                            console.log('✅ Subscribed to responders updates');
+                        } else if (status === 'CHANNEL_ERROR') {
+                            console.error('❌ Error subscribing to responders updates');
+                        }
+                    });
+                
+                realtimeChannels.push(respondersChannel);
+                
+                // Subscribe to assignments table changes
+                const assignmentsChannel = window.emergencySystem.supabase
+                    .channel('map-assignments-updates')
+                    .on('postgres_changes', {
+                        event: '*',
+                        schema: 'public',
+                        table: 'assignment'
+                    }, async (payload) => {
+                        console.log('📋 Assignment changed:', payload);
+                        // Reload assignments and update map
+                        await loadAssignments();
+                        const responders = await window.emergencySystem.getResponders();
+                        updateMapWithResponders(responders || []);
+                        allReports = await window.emergencySystem.getReports();
+                        await applyFilter();
+                    })
+                    .subscribe((status) => {
+                        if (status === 'SUBSCRIBED') {
+                            console.log('✅ Subscribed to assignments updates');
+                        } else if (status === 'CHANNEL_ERROR') {
+                            console.error('❌ Error subscribing to assignments updates');
+                        }
+                    });
+                
+                realtimeChannels.push(assignmentsChannel);
+                
+                // Subscribe to sos_alerts table so new/updated SOS show on map in real time
+                const sosChannel = window.emergencySystem.supabase
+                    .channel('map-sos-alerts-updates')
+                    .on('postgres_changes', {
+                        event: 'INSERT',
+                        schema: 'public',
+                        table: 'sos_alerts'
+                    }, async () => {
+                        console.log('🚨 New SOS alert – updating map');
+                        await loadSOSAlerts();
+                        updateMapWithSOSAlerts(sosAlerts);
+                        const responders = await window.emergencySystem.getResponders();
+                        updateSummaryCards(allReports || [], responders || []);
+                        updateMapTimestamp();
+                    })
+                    .on('postgres_changes', {
+                        event: 'UPDATE',
+                        schema: 'public',
+                        table: 'sos_alerts'
+                    }, async () => {
+                        console.log('🚨 SOS alert updated – updating map');
+                        await loadSOSAlerts();
+                        updateMapWithSOSAlerts(sosAlerts);
+                        const responders = await window.emergencySystem.getResponders();
+                        updateSummaryCards(allReports || [], responders || []);
+                        updateMapTimestamp();
+                    })
+                    .on('postgres_changes', {
+                        event: 'DELETE',
+                        schema: 'public',
+                        table: 'sos_alerts'
+                    }, async () => {
+                        console.log('🚨 SOS alert removed – updating map');
+                        await loadSOSAlerts();
+                        updateMapWithSOSAlerts(sosAlerts);
+                        const responders = await window.emergencySystem.getResponders();
+                        updateSummaryCards(allReports || [], responders || []);
+                        updateMapTimestamp();
+                    })
+                    .subscribe((status) => {
+                        if (status === 'SUBSCRIBED') {
+                            console.log('✅ Subscribed to SOS alerts updates');
+                        } else if (status === 'CHANNEL_ERROR') {
+                            console.error('❌ Error subscribing to SOS alerts updates');
+                        }
+                    });
+                realtimeChannels.push(sosChannel);
+                
+                console.log('✅ Real-time updates setup complete');
+            } catch (error) {
+                console.error('❌ Failed to setup real-time updates:', error);
+            }
+        }
+
+        function startMapPolling() {
+            if (mapPollingIntervalId) return;
+            mapPollingIntervalId = setInterval(() => {
+                refreshMap();
+            }, MAP_POLL_INTERVAL_MS);
+            console.log('🔄 Map polling started (every ' + (MAP_POLL_INTERVAL_MS / 1000) + 's)');
+        }
+
+        function stopMapPolling() {
+            if (mapPollingIntervalId) {
+                clearInterval(mapPollingIntervalId);
+                mapPollingIntervalId = null;
+                console.log('🛑 Map polling stopped');
+            }
+        }
+
+        // Cleanup real-time subscriptions
+        function cleanupRealtimeUpdates() {
+            console.log('🧹 Cleaning up real-time subscriptions...');
+            stopMapPolling();
+            realtimeChannels.forEach(channel => {
+                try {
+                    channel.unsubscribe();
+                } catch (error) {
+                    console.warn('⚠️ Error unsubscribing from channel:', error);
+                }
+            });
+            realtimeChannels = [];
+            console.log('✅ Real-time subscriptions cleaned up');
+        }
+
+        // Show logout confirmation modal
+        function showLogoutConfirm() {
+            document.getElementById('logoutModal').classList.remove('hidden');
+        }
+        
+        // Close logout modal
+        function closeLogoutModal() {
+            document.getElementById('logoutModal').classList.add('hidden');
+        }
+        
+        // Confirm and execute logout
+        async function confirmLogout() {
+            try {
+                closeLogoutModal();
+                await window.emergencySystem.signOut();
+                window.location.href = 'login.html';
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        }
+        
+        // Close modal when clicking outside
+        document.addEventListener('click', function(event) {
+            const logoutModal = document.getElementById('logoutModal');
+            if (logoutModal && event.target === logoutModal) closeLogoutModal();
+
+            const reportModal = document.getElementById('reportDetailsModal');
+            if (reportModal && event.target === reportModal) closeReportDetailsModal();
+        });
+        
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                const modal = document.getElementById('logoutModal');
+                if (!modal.classList.contains('hidden')) {
+                    closeLogoutModal();
+                }
+                closeReportDetailsModal();
+            }
+        });
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', function() {
+            cleanupRealtimeUpdates();
+        });
+
+        // Also cleanup when navigating away
+        window.addEventListener('pagehide', function() {
+            cleanupRealtimeUpdates();
+        });
+    </script>
+
+    <!-- Emergency Report Details Modal -->
+    <div id="reportDetailsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="reportDetailsTitle">
+        <div class="modal-content">
+            <div class="report-details-shell">
+                <div class="report-details-header">
+                    <div>
+                        <h2 id="reportDetailsTitle" class="report-details-title">Report</h2>
+                        <p id="reportDetailsSubtitle" class="report-details-subtitle">Emergency Report - Super User View</p>
+                    </div>
+                    <button onclick="closeReportDetailsModal()" type="button"
+                        style="background:rgba(255,255,255,0.2);border:none;color:white;width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.2rem;display:flex;align-items:center;justify-content:center;transition:background 0.2s;"
+                        onmouseover="this.style.background='rgba(255,255,255,0.3)'" onmouseout="this.style.background='rgba(255,255,255,0.2)'">
+                        &times;
+                    </button>
+                </div>
+                <div id="reportDetailsBody" class="report-details-body">
+                    <div id="reportDetailsLoading" style="display:flex;align-items:center;justify-content:center;height:100%;">
+                        <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+                            <div class="loading-spinner" aria-hidden="true"></div>
+                            <p style="margin:0;color:#6b7280;">Loading report details...</p>
+                        </div>
+                    </div>
+                    <div id="vrBody" style="display:none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Logout Confirmation Modal -->
+    <div id="logoutModal" class="logout-modal hidden">
+        <div class="logout-modal-overlay" onclick="closeLogoutModal()"></div>
+        <div class="logout-modal-content">
+            <div class="logout-modal-icon"><i class="bi bi-box-arrow-right"></i></div>
+            <h3 class="logout-modal-title">Confirm Logout</h3>
+            <p class="logout-modal-message">Are you sure you want to log out of the system?</p>
+            <div class="logout-modal-buttons">
+                <button class="logout-modal-btn cancel" onclick="closeLogoutModal()">
+                    <i class="bi bi-x-circle"></i> Cancel
+                </button>
+                <button class="logout-modal-btn confirm" onclick="confirmLogout()">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
